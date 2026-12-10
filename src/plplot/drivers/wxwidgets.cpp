@@ -348,6 +348,7 @@ void plD_init_wxwidgets( PLStream* pls )
     pls->graphx      = GRAPHICS_MODE; //  No text mode for this driver (at least for now, might add a console window if I ever figure it out and have the inclination)
 
     dev->bitmapType = (wxBitmapType) 0;
+    pls->doPatternedFills = 1;
 }
 
 #endif  // PLD_wxwidgets

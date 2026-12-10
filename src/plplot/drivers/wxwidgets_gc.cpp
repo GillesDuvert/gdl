@@ -25,6 +25,8 @@
 
 // wxwidgets headers
 #include <wx/wx.h>
+#include <wx/graphics.h>
+#include <cmath>
 #include <wx/cmndata.h>
 #include <wx/dcps.h>
 #include <wx/dcsvg.h>
@@ -205,10 +207,133 @@ void wxPLDevGC::FillPolygon(PLStream *pls) {
   }
 }
 
+//Largely proposed by IA...
+wxBrush wxPLDevGC::CreateAngledHatchBrush(PLStream *pls)
+{
+    PLFLT FACTOR=(1e-4/2.54*pls->xdpi);
+    double spacing = MAX( 2, pls->delta[0]*FACTOR);
+  	double lineWidth = MAX(1,pls->width);
+    wxColour lineColor( mColorRedStroke, mColorGreenStroke, mColorBlueStroke, mStrokeOpacity );
+   // Normalize angle to [0, 180)
+    double angle = std::fmod(-pls->inclin[0]/10, 180.0); // minus because wx plots are inversed in Y
+    if (angle < 0) angle += 180.0;
+	int total = 0;
+    int N=pls->lineStyleNumberOfElements;
+	for (int i = 0; i < N; i++) {
+		total += pls->mark[i];
+		total += pls->space[i];
+	}
+	float neededLength = (total == 0) ? 16 : (float) total * FACTOR;
+    // Handle purely horizontal or vertical edge cases cleanly
+    if (std::abs(angle) < 1e-3 || std::abs(angle - 180.0) < 1e-3) {
+        wxBitmap bmp(neededLength, spacing, 32);
+//        bmp.UseAlpha();
+        wxMemoryDC dc(bmp);
+        dc.SetBackground(*wxTRANSPARENT_BRUSH);
+        dc.Clear();
+        if (auto* gc = wxGraphicsContext::Create(dc)) {
+            gc->SetPen(wxPen(lineColor, lineWidth));
+            if (N == 0) {
+              gc->StrokeLine(0, spacing / 2.0, neededLength, spacing / 2.0);
+            } else {
+              int start = 0;
+              int end = 0;
+              for (int i = 0; i < N; i++) {
+                end = start + (float) pls->mark[i] * FACTOR;
+                gc->StrokeLine(start, spacing / 2.0, end, spacing / 2.0);
+                start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
+              }
+
+            }
+            delete gc;
+        }
+        return wxBrush(bmp);
+    }
+    if (std::abs(angle - 90.0) < 1e-3) {
+        wxBitmap bmp(spacing, neededLength, 32);
+//        bmp.UseAlpha();
+        wxMemoryDC dc(bmp);
+        dc.SetBackground(*wxTRANSPARENT_BRUSH);
+        dc.Clear();
+        if (auto* gc = wxGraphicsContext::Create(dc)) {
+            gc->SetPen(wxPen(lineColor, lineWidth));
+            if (N == 0) {
+              gc->StrokeLine(spacing / 2.0, 0, spacing / 2.0, neededLength);
+            } else {
+              int start = 0;
+              int end = 0;
+              for (int i = 0; i < N; i++) {
+                end = start + (float) pls->mark[i] * FACTOR;
+                gc->StrokeLine(spacing / 2.0, start, spacing / 2.0, end);
+                start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
+              }
+            }
+            delete gc;
+        }
+        return wxBrush(bmp);
+    }
+
+    // Calculate seamless tile dimensions
+    double rad = angle * M_PI / 180.0;
+    int tileW = std::max(1, static_cast<int>(std::round(spacing / std::abs(std::sin(rad)))));
+    int tileH = std::max(1, static_cast<int>(std::round(spacing / std::abs(std::cos(rad)))));
+    //GD: use a maximum size for bitmaps, otherwise wx will crash. This mean accepting that small angles around 0 and 90 are not exact/
+    tileW=MIN(1024,tileW);
+    tileH=MIN(1024,tileH);
+    // Adjust spacing slightly so lines align seamlessly across tile boundaries
+    double actualSpacing = (tileW * std::abs(std::sin(rad)) + tileH * std::abs(std::cos(rad))) / 2.0;
+
+    wxBitmap bmp(tileW, tileH, 32);
+//    bmp.UseAlpha();
+
+    wxMemoryDC memDC(bmp);
+    memDC.SetBackground(*wxTRANSPARENT_BRUSH);
+    memDC.Clear();
+
+    wxGraphicsContext* gc = wxGraphicsContext::Create(memDC);
+    if (gc) {
+        gc->SetPen(wxPen(lineColor, lineWidth));
+
+        // Rotate around the center of the tile
+        gc->Translate(tileW / 2.0, tileH / 2.0);
+        gc->Rotate(rad);
+
+        // Draw enough parallel lines to cover the bounding diagonal of the tile
+        double diag = std::hypot(tileW, tileH);
+        int count = static_cast<int>(std::ceil(diag / actualSpacing)) + 1;
+        if (N == 0) {
+          for (int i = -count; i <= count; ++i) {
+              double y = i * actualSpacing;
+              gc->StrokeLine(-diag, y, diag, y);
+          }
+        } else {
+          for (int j = -count; j <= count; ++j) {
+              double y = y * actualSpacing;
+              int start = -diag;
+              int end = 0;
+              do {
+                for (int i = 0; i < N; i++) {
+                  end = start + (float) pls->mark[i] * FACTOR;
+                  if (end > diag) break;
+                  gc->StrokeLine(start, y, end, y);
+                  start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
+                }
+              } while (end < diag) ;
+          }
+        }
+        delete gc;
+    }
+
+    memDC.SelectObject(wxNullBitmap);
+    return wxBrush(bmp);
+}
+
 // paths need to be in ints, not shorts, as shorts may overflow in this case. 
 void wxPLDevGC::FillPath(PLStream *pls) {
   // Log_Verbose( "%s", __FUNCTION__ );
-
+  if (pls->patt) {
+     m_context->SetBrush(CreateAngledHatchBrush(pls));
+  }
   wxGraphicsPath path = m_context->CreatePath();
   for (int i = 0; i < pls->dev_npath; ++i) {
     PLINT* x = pls->dev_pathx[i];

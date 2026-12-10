@@ -194,6 +194,7 @@ public: // methods
     void DrawPolyline( short *xa, short *ya, PLINT npts );
     void ClearBackground( PLINT bgr, PLINT bgg, PLINT bgb, PLINT x1 = -1, PLINT y1 = -1, PLINT x2 = -1, PLINT y2 = -1 );
     void FillPolygon( PLStream *pls );
+    wxBrush CreateAngledHatchBrush(PLStream *pls);
     void FillPath( PLStream *pls );
     void BlitRectangle( wxDC* dc, int vX, int vY, int vW, int vH );
     void CreateCanvas();

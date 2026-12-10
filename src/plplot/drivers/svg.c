@@ -346,20 +346,20 @@ void plD_esc_svg( PLStream *pls, PLINT op, void *ptr )
 
     }
 }
-#define SVG_STYLE_FACTOR (1e-4/2.54*plsc->xdpi)
 static void define_pattern(PLStream *pls, char* id) {
+    PLFLT SVG_STYLE_FACTOR=(1e-4/2.54*pls->xdpi);
     SVG *svgDev;
 
     svgDev = pls->dev;
 	int total = 0;
-	for (int i = 0; i < plsc->lineStyleNumberOfElements; i++) {
-		total += plsc->mark[i];
-		total += plsc->space[i];
+	for (int i = 0; i < pls->lineStyleNumberOfElements; i++) {
+		total += pls->mark[i];
+		total += pls->space[i];
 	}
 	float thick = pls->width;
 	float neededLength = (total == 0) ? 10 : (float) total * SVG_STYLE_FACTOR;
     float sep = MAX( 2, pls->delta[0]*SVG_STYLE_FACTOR);
-	float rot = (float) plsc->inclin[0] / 10.;
+	float rot = (float) pls->inclin[0] / 10.;
 	int ix = neededLength + thick;
 	int iy = sep;
 	ix = MAX(10 + sep, ix);
@@ -367,7 +367,7 @@ static void define_pattern(PLStream *pls, char* id) {
 	snprintf(id, 31, "hatch_%03.3d", svgDev->patcount++);
 	fprintf(svgDev->svgFile, "\n<pattern id=\"%s\" width=\"%d\" height=\"%d\" "
 			"patternTransform=\"rotate(%f)\" stroke-linecap=\"round\" patternUnits=\"userSpaceOnUse\">\n", id, ix, iy, rot);
-	if (plsc->lineStyleNumberOfElements == 0) {
+	if (pls->lineStyleNumberOfElements == 0) {
 		int start = 0;
 		int end = ix;
 		fprintf(svgDev->svgFile, "    <line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" style=\"stroke-width:%f; stroke:#", start, iy / 2, end , iy / 2, thick);
@@ -378,14 +378,14 @@ static void define_pattern(PLStream *pls, char* id) {
 	} else {
 		int start = 0;
 		int end = 0;
-		for (int i = 0; i < plsc->lineStyleNumberOfElements; i++) {
-			end = start + (float) plsc->mark[i] * SVG_STYLE_FACTOR;
+		for (int i = 0; i < pls->lineStyleNumberOfElements; i++) {
+			end = start + (float) pls->mark[i] * SVG_STYLE_FACTOR;
 			fprintf(svgDev->svgFile, "    <line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" style=\"stroke-width:%f; stroke:#", start, iy / 2, end, iy / 2, thick);
 			write_hex(svgDev->svgFile, pls->curcolor.r);
 			write_hex(svgDev->svgFile, pls->curcolor.g);
 			write_hex(svgDev->svgFile, pls->curcolor.b);
 			fprintf(svgDev->svgFile, "\"/>\n");
-			start += (float) (plsc->mark[i] + plsc->space[i]) * SVG_STYLE_FACTOR;
+			start += (float) (pls->mark[i] + pls->space[i]) * SVG_STYLE_FACTOR;
 		}
 		fprintf(svgDev->svgFile, "</pattern>");
 	}
@@ -400,7 +400,7 @@ poly_line( PLStream *pls, short *xa, short *ya, PLINT npts, short fill )
 {
 char buf[32];
     SVG *svgDev = pls->dev;
-	if (plsc->patt) {
+	if (pls->patt) {
 		define_pattern(pls,buf);
 	}
 
@@ -408,7 +408,7 @@ char buf[32];
     if ( fill )
     {
 	//this is a (multiple) FILL. Will add a stroke under certain cases, below.
-	if (pls->curcolor.a < 0.99 || plsc->patt|| plsc->patternFill) {
+	if (pls->curcolor.a < 0.99 || pls->patt|| pls->patternFill) {
 	    // pls->curcolor.a < 0.99: Two adjacent regions will put non-zero width boundary strokes on top
         // of each other on their common boundary.  Thus, a stroke on the boundary
         // of a filled region is generally a bad idea when the fill is partially
@@ -424,9 +424,9 @@ char buf[32];
 		svg_stroke_width(pls);
 		svg_stroke_color(pls);
 	}
-	if (plsc->patt) {
+	if (pls->patt) {
 		svg_fill_pattern(pls, buf);
-	} else if (plsc->patternFill) {
+	} else if (pls->patternFill) {
 		svg_fill_pattern(pls, pls->thePatternBase64);
 	} else {
 		svg_fill_color(pls);
@@ -489,7 +489,7 @@ void FillPath(PLStream *pls) {
 
 	char buf[32];
     svgDev = pls->dev;
-	if (plsc->patt) {
+	if (pls->patt) {
 		define_pattern(pls,buf);
 	} 
     fprintf( svgDev->svgFile, "\n<path d=\"");
@@ -519,7 +519,7 @@ void FillPath(PLStream *pls) {
   }
 	fprintf( svgDev->svgFile, "\"\n");
 	//this is a (multiple) FILL. Will add a stroke under certain cases, below.
-	if (pls->curcolor.a < 0.99 || plsc->patt || plsc->patternFill) {
+	if (pls->curcolor.a < 0.99 || pls->patt || pls->patternFill) {
 	    // pls->curcolor.a < 0.99: Two adjacent regions will put non-zero width boundary strokes on top
         // of each other on their common boundary.  Thus, a stroke on the boundary
         // of a filled region is generally a bad idea when the fill is partially
@@ -535,9 +535,9 @@ void FillPath(PLStream *pls) {
 		svg_stroke_width(pls);
 		svg_stroke_color(pls);
 	}
-	if (plsc->patt) {
+	if (pls->patt) {
 		svg_fill_pattern(pls, buf);
-	} else if (plsc->patternFill) {
+	} else if (pls->patternFill) {
 		svg_fill_pattern(pls, pls->thePatternBase64);
 	} else 	{
 		svg_fill_color(pls);
