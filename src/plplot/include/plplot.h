@@ -287,7 +287,7 @@ typedef PLINT ( *PLDEFINED_callback )( PLFLT x, PLFLT y );
 #define PLESC_CLEAR                     18 // RL: clear graphics region
 #define PLESC_DASH                      19 // RL: draw dashed line
 #define PLESC_HAS_TEXT                  20 // driver draws text
-#define PLESC_IMAGE                     21 // handle image
+//#define PLESC_IMAGE                     21 // handle image
 #define PLESC_IMAGEOPS                  22 // plimage related operations
 #define PLESC_PL2DEVCOL                 23 // convert PLColor to device color
 #define PLESC_DEV2PLCOL                 24 // convert device color to PLColor
