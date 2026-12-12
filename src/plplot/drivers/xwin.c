@@ -195,7 +195,9 @@ static void  FillPolygonCmd( PLStream *pls );
 static void  FillPathCmd( PLStream *pls );
 static void  XorMod( PLStream *pls, PLINT *mod );
 static void  AnyMod( PLStream *pls, PLINT *mod );
+/*
 static void  DrawImage( PLStream *pls );
+*/
 
 // Miscellaneous
 
@@ -266,6 +268,7 @@ plD_init_xw( PLStream *pls )
     pls->dev_fastimg = 1;       // is a fast image device
     pls->dev_xor     = 1;       // device support xor mode
     pls->dev_alt_unicode  = 0;      //do not use alternate filling for unicode fonts
+	pls->doPatternedFills = 1;
 #ifndef PL_USE_PTHREADS_XWIN
     usepthreads = 0;
 #endif
@@ -810,9 +813,11 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
         ConfigBufferingCmd( pls, (PLBufferingCB *) ptr );
         break;
 
+/*
     case PLESC_IMAGE:
         DrawImage( pls );
         break;
+*/
 
     case PLESC_IMAGEOPS:
         imageops( pls, (PLINT *) ptr );
@@ -955,6 +960,159 @@ GetImageErrorHandler(Display *display, XErrorEvent *error) {
 	}
 	return 1;
 }
+// Bresenham's line algorithm, IA found. fast.
+ void draw_line_ximage(XImage *img, unsigned char* mask, int x0, int y0, int x1, int y1, unsigned long color) {
+//	 printf("%x ",color);
+    int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy, e2;
+	int nx = img->width ;
+	int ny = img->height ;
+	uint32_t *data = (uint32_t*) img->data;
+	if (img->depth == 32) {
+		while (1) {
+			if (x0 >= 0 && x0 < nx && y0 >= 0 && y0 < ny) {
+				if (mask[(ny-y0-1)*nx+x0]>0) data[y0 * (img->bytes_per_line / 4) + x0]=color; //faster than above on our 32 bits depth
+			}
+			if (x0 == x1 && y0 == y1) break;
+			e2 = 2 * err;
+			if (e2 >= dy) { err += dy; x0 += sx; }
+			if (e2 <= dx) { err += dx; y0 += sy; }
+		}
+	} else {
+		while (1) {
+			if (x0 >= 0 && x0 < nx && y0 >= 0 && y0 < ny) {
+				if (mask[(ny-y0-1)*nx+x0]>0) XPutPixel(img, x0, y0, color);
+			}
+			if (x0 == x1 && y0 == y1) break;
+			e2 = 2 * err;
+			if (e2 >= dy) { err += dy; x0 += sx; }
+			if (e2 <= dx) { err += dx; y0 += sy; }
+		}
+	}
+}
+
+static void HatchRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, XImage *ximg, XColor curcolor){
+    XwDev *dev = (XwDev *) pls->dev;
+	XwDisplay *xwd = (XwDisplay *) dev->xwd;
+	PLFLT FACTOR=(1e-4/2.54*pls->xdpi);
+  	int w = MAX(1,pls->width);
+	int N=pls->lineStyleNumberOfElements;
+    double angle = fmod(-pls->inclin[0]/10, 180.0); //- for y axis inversion
+    if (angle < 0) angle += 180.0;
+	double spacing = MAX(2, pls->delta[0] * FACTOR);
+
+	
+	// Handle purely horizontal or vertical edge cases cleanly
+    if (abs(angle) < 1e-3 || abs(angle - 180.0) < 1e-3) {
+		double y= 0;
+		if (N == 0) {
+			do {
+			  for (int iw=0; iw<w; iw++) draw_line_ximage(ximg, mask, 0, y+iw, nx, y+iw, curcolor.pixel);
+			  y+=spacing;
+		  } while (y <= ny);
+		} else {
+			do {
+				int start = 0;
+				int end = 0;
+				int k=0;
+				do {
+					int i=k++%N;
+					end = start + (float) pls->mark[i] * FACTOR;
+					for (int iw=0; iw<w; iw++) draw_line_ximage(ximg, mask, start, y+iw, end, y+iw, curcolor.pixel);
+					start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
+				} while (start <= nx);
+				y += spacing;
+			} while (y <= ny);
+		}
+		return;
+	}
+	if (abs(angle - 90.0) < 1e-3) {
+		double x = 0;
+		if (N == 0) {
+			do {
+			  for (int iw=0; iw<w; iw++) draw_line_ximage(ximg, mask, x+iw, 0, x+iw, ny, curcolor.pixel);
+			  x+=spacing;
+		  } while (x <= nx);
+		} else {
+			do {
+				int start = 0;
+				int end = 0;
+				int k = 0;
+				do {
+					int i = k++ % N;
+					end = start + (float) pls->mark[i] * FACTOR;
+					for (int iw=0; iw<w; iw++) draw_line_ximage(ximg, mask, x+iw, start, x+iw, end, curcolor.pixel);
+					start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
+				} while (start <= ny);
+				x += spacing;
+			} while (x <= nx);
+		}
+		return;
+	}
+	double ori = angle * M_PI / 180.;
+	double cang = cos(ori);
+	double sang = sin(ori);
+	// Draw 'count' parallel lines to cover the full extent of the drawing rectangle projected on the
+	// perpendicular to the hatching direction
+
+	double diag=sqrt(nx*nx+ny*ny);
+	
+	double startperpx = -diag*sang+nx/2;
+	double startperpy = diag*cang+ny/2;
+	double endperpx= diag*sang+nx/2;
+	double endperpy=-diag*cang+ny/2;
+
+	double perp=sqrt((endperpx-startperpx)*(endperpx-startperpx)+(endperpy-startperpy)*(endperpy-startperpy));
+	int count=perp/spacing+1;
+
+	double spacingx=spacing*sang;
+	double spacingy=-spacing*cang;
+
+	if (N == 0) {
+		for (int i=0; i<count; ++i) {
+		  for (int iw=0; iw<w; iw++) draw_line_ximage(ximg, mask, startperpx-diag*cang+iw , startperpy-diag*sang+iw, startperpx+diag*cang+iw , startperpy+diag*sang+iw, curcolor.pixel);
+		  startperpx+=spacingx;
+		  startperpy+=spacingy;
+	  } 
+	} else {
+		// count total number of calls on 2*diag size
+	    double total = 0;
+  	    for (int i = 0; i < N; i++) {
+			total += pls->mark[i] * FACTOR;
+			total += pls->space[i] * FACTOR;
+	    }
+	    int nrep= 2*diag/total; //number of repated segments
+		nrep *=N; //number of calls to dot-dashing loop below
+		for (int j=0; j<count; ++j) {
+		    double xstart = startperpx-diag*cang;
+		    double ystart = startperpy-diag*sang;
+			double xend = 0;
+			double yend = 0;
+			for (int k=0; k<nrep; ++k) {
+				int i = k % N;
+				double xinc = (double) pls->mark[i] * FACTOR * cang;
+				double yinc = (double) pls->mark[i] * FACTOR * sang;
+				double xstep = (double) (pls->mark[i] + pls->space[i]) * FACTOR * cang;
+				double ystep = (double) (pls->mark[i] + pls->space[i]) * FACTOR * sang;
+				xend = xstart + xinc;
+				yend = ystart + yinc;
+				for (int iw=0; iw<w; iw++) draw_line_ximage(ximg, mask, xstart+iw , ystart+iw, xend+iw, yend+iw, curcolor.pixel);
+				xstart += xstep;
+				ystart += ystep;
+			} 
+		  startperpx+=spacingx;
+		  startperpy+=spacingy;
+	  } 
+	}
+}
+static void FillRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, XImage *ximg, XColor curcolor){
+	for (int j=0; j<ny; ++j) {
+		for (int i=0; i<nx; ++i) {
+			if (mask[(ny-j-1)*nx+i]>0) XPutPixel( ximg, i, j, curcolor.pixel);
+		}
+	}
+}
 
 static void
 DoFillPath(PLStream *pls) {
@@ -990,12 +1148,11 @@ DoFillPath(PLStream *pls) {
 		curcolor = dev->curcolor;
 	else
 		curcolor = xwd->fgcolor;
-
-	for (int j=0; j<ny; ++j) {
-		for (int i=0; i<nx; ++i) {
-			if (mask[(ny-j-1)*nx+i]>0) XPutPixel( ximg, i, j, curcolor.pixel);
-		}
-	}
+  if (pls->patt) {
+	  HatchRegion(pls, nx, ny, mask, ximg, curcolor);
+  }	else {
+	  FillRegion(pls, nx, ny, mask, ximg, curcolor);
+  }
   if (dev->write_to_pixmap == 1)
     XPutImage(xwd->display, dev->pixmap, dev->gc, ximg, 0, 0,
     xoff, dev->height-yoff-ny, nx, ny);
@@ -3474,6 +3631,7 @@ SaveColormap( Display *display, Colormap colormap )
 #endif
 
 
+/*
 //--------------------------------------------------------------------------
 // DrawImage()
 //
@@ -3664,6 +3822,7 @@ DrawImage( PLStream *pls )
 
     XDestroyImage( ximg );
 }
+*/
 
 static void
 imageops( PLStream *pls, PLINT *ptr )

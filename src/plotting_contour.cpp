@@ -533,7 +533,7 @@ namespace lib {
       static int C_ORIENTATION = e->KeywordIx("C_ORIENTATION");
       bool doori = false;
       bool label = (e->KeywordSet(FOLLOW) || e->KeywordSet(C_CHARSIZE) || e->KeywordSet(C_CHARTHICK) || e->KeywordSet(C_LABELS) || e->KeywordSet(C_ANNOTATION));
-      bool fill = (e->KeywordSet(FILL) || e->KeywordSet(CELL_FILL) || e->KeywordSet(C_SPACING) || e->KeywordSet(C_ORIENTATION));
+      bool fill = (e->KeywordSet(FILL) || e->KeywordSet(CELL_FILL) || e->KeywordPresent(C_SPACING) || e->KeywordPresent(C_ORIENTATION));
       bool cellfill = (e->KeywordSet(CELL_FILL));
       if (fill) label = false; //mutually exclusive
       if (recordPath) {
@@ -776,6 +776,7 @@ namespace lib {
           style = e->GetKWAs<DLongGDL>(c_linestyleIx);
           dostyle = true;
         }
+
         if (e->GetKW(C_ORIENTATION) != NULL) {
           orientation = e->GetKWAs<DFloatGDL>(C_ORIENTATION);
           doori = true;
@@ -784,14 +785,16 @@ namespace lib {
           orientation_guard.Init(orientation);
           (*orientation)[0] = 0;
         }
+        
         if (e->GetKW(C_SPACING) != NULL) {
           spacing = e->GetKWAs<DFloatGDL>(C_SPACING);
-          dospacing = true;
+          if ((*spacing)[0] > 0) dospacing = true; else if (doori) doori=false; // zero spacing means uniform fill
         } else {
           spacing = new DFloatGDL(dimension(1), BaseGDL::ZERO);
           spacing_guard.Init(spacing);
           (*spacing)[0] = 0.25;
         }
+        
         bool hachures = (dospacing || doori);
 
         //provides some defaults:
@@ -802,6 +805,7 @@ namespace lib {
         if (doContourColors) actStream->SetColorMap1Table(nlevel, contour_colors, decomposed); //load colormap1 with given colors (decomposed or not))
         else if (nlevel > 1) actStream->SetColorMap1DefaultColors(nlevel, decomposed); // if 1 contour, it is in foreground color.
 
+        if (!doContourColors) gdlSetGraphicsForegroundColorFromKw(e, actStream);
         if (fill) { //may be cell_fill
           if (hachures) {
             // apparently, if /NOERASE ( i.e. the intention is to draw hatching above something ) then:
@@ -852,7 +856,6 @@ namespace lib {
               }
             }
         } else { //no fill = contours . use normal pen procedures.
-          if (!doContourColors) gdlSetGraphicsForegroundColorFromKw(e, actStream);
           DFloat referencePenThickness;
           if (!dothick) {
             gdlSetPenThickness(e, actStream);
