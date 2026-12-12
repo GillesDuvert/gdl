@@ -124,6 +124,7 @@ plD_init_mem( PLStream *pls )
     pls->dev_fill1 = 0;         // Use PLplot core fallback for pattern fills
     pls->nopause   = 1;         // Don't pause between frames
     pls->dev_alt_unicode  = 0;      // use alternate filling for unicode fonts
+	pls->doPatternedFills = 1;
 }
 
 #define sign( a )    ( ( a < 0 ) ? -1 : ( ( a == 0 ) ? 0 : 1 ) )
@@ -346,40 +347,166 @@ polyline_fill_mem(PLStream *pls, short *xa, short *ya, PLINT len) {
 	free(pixels);
 	free(subpath_lengths);
 }
-//--------------------------------------------------------------------------
-//  static void fill_path( PLStream *pls )
-//
-//  Fill special arrangement of values defining multiple path at once
-//--------------------------------------------------------------------------
-static void path_fill_mem( PLStream *pls) {
-
-  if (Status3D == 1) { //enable use everywhere.
-    //perform conversion on the fly
-    for (PLINT i = 0; i < pls->dev_npath; ++i) {
-      PLINT *x = pls->dev_pathx[i];
-      PLINT *y = pls->dev_pathy[i];
-      for (PLINT j = 0; j < pls->dev_pathnxy[i]; ++j) {
-        // 3D convert, must take into account that y is inverted.
-        int ix=x[j];
-        int iy=y[j];
-        if (ix >= 0) { //avoid transforming the negative codes...
-          SelfTransform3D(&ix, &iy);
-        x[j]=ix;
-        y[j]=iy;
-        }
-      }
-    }
-  }
-  pathFill(pls);
-}
-
-void pathFill(PLStream *pls) {
+	
+// Bresenham's line algorithm.
+ void draw_line_canvas(PLStream *pls, unsigned char* canvas, int x0, int y0, int x1, int y1) {
+    int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy, e2;
+	int nx = pls->phyxma ;
+	int ny = pls->phyyma ;
+		while (1) {
+			if (x0 >= 0 && x0 < nx && y0 >= 0 && y0 < ny) {
+				canvas[y0 * 3 * nx + 3 * x0]=255;
+			}
+			if (x0 == x1 && y0 == y1) break;
+			e2 = 2 * err;
+			if (e2 >= dy) { err += dy; x0 += sx; }
+			if (e2 <= dx) { err += dx; y0 += sy; }
+		}
+	}
+	
+static void HatchRegion(PLStream *pls, PLINT m, PLINT n, PLINT xoff, PLINT yoff, unsigned char* mask) {
 	PLINT M = pls->phyxma;
 	PLINT N = pls->phyyma;
-	PLINT m, n, xoff, yoff;
+	int nx=M;
+	int ny=N;
 	unsigned char *mem = (unsigned char *) pls->dev;
-	unsigned char* mask = pathFillMask(pls, M, N, &m, &n, &xoff, &yoff);
-	if (mask == NULL) return;
+	unsigned char r = pls->curcolor.r;
+	unsigned char g = pls->curcolor.g;
+	unsigned char b = pls->curcolor.b;
+	
+	unsigned char *canvas=(unsigned char*) malloc (M*N*3); //could be 1 byte
+	memset(canvas,0,M*N*3); //zero canvas
+	PLFLT FACTOR=(1e-4/2.54*pls->xdpi);
+  	int w = MAX(1,pls->width);
+	int ndash=pls->lineStyleNumberOfElements;
+    double angle = fmod(-pls->inclin[0]/10, 180.0); //- for y axis inversion
+    if (angle < 0) angle += 180.0;
+	double spacing = MAX(2, pls->delta[0] * FACTOR);
+
+	
+	// Handle purely horizontal or vertical edge cases cleanly
+    if (abs(angle) < 1e-3 || abs(angle - 180.0) < 1e-3) {
+		double y= 0;
+		if (ndash == 0) {
+			do {
+			  for (int iw=0; iw<w; iw++) draw_line_canvas(pls, canvas, 0, y+iw, M, y+iw);
+			  y+=spacing;
+		  } while (y <= N);
+		} else {
+			do {
+				int start = 0;
+				int end = 0;
+				int k=0;
+				do {
+					int i=k++%ndash;
+					end = start + (float) pls->mark[i] * FACTOR;
+					for (int iw=0; iw<w; iw++) draw_line_canvas(pls, canvas, start, y+iw, end, y+iw);
+					start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
+				} while (start <= M);
+				y += spacing;
+			} while (y <= N);
+		}
+	} else if (abs(angle - 90.0) < 1e-3) {
+		double x = 0;
+		if (ndash == 0) {
+			do {
+			  for (int iw=0; iw<w; iw++) draw_line_canvas(pls, canvas, x+iw, 0, x+iw, N);
+			  x+=spacing;
+		  } while (x <= M);
+		} else {
+			do {
+				int start = 0;
+				int end = 0;
+				int k = 0;
+				do {
+					int i = k++ % ndash;
+					end = start + (float) pls->mark[i] * FACTOR;
+					for (int iw=0; iw<w; iw++) draw_line_canvas(pls, canvas, x+iw, start, x+iw, end);
+					start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
+				} while (start <= N);
+				x += spacing;
+			} while (x <= M);
+		}
+	} else {
+		double ori = angle * M_PI / 180.;
+		double cang = cos(ori);
+		double sang = sin(ori);
+		// Draw 'count' parallel lines to cover the full extent of the drawing rectangle projected on the
+		// perpendicular to the hatching direction
+
+		double diag = sqrt(nx * nx + ny * ny);
+
+		double startperpx = -diag * sang + nx / 2;
+		double startperpy = diag * cang + ny / 2;
+		double endperpx = diag * sang + nx / 2;
+		double endperpy = -diag * cang + ny / 2;
+
+		double perp = sqrt((endperpx - startperpx)*(endperpx - startperpx)+(endperpy - startperpy)*(endperpy - startperpy));
+		int count = perp / spacing + 1;
+
+		double spacingx = spacing*sang;
+		double spacingy = -spacing*cang;
+
+		if (ndash == 0) {
+			for (int i = 0; i < count; ++i) {
+				for (int iw = 0; iw < w; iw++) draw_line_canvas(pls, canvas, startperpx - diag * cang + iw, startperpy - diag * sang + iw, startperpx + diag * cang + iw, startperpy + diag * sang + iw);
+				startperpx += spacingx;
+				startperpy += spacingy;
+			}
+		} else {
+			// count total number of calls on 2*diag size
+			double total = 0;
+			for (int i = 0; i < ndash; i++) {
+				total += pls->mark[i] * FACTOR;
+				total += pls->space[i] * FACTOR;
+			}
+			int nrep = 2 * diag / total; //number of repated segments
+			nrep *= ndash; //number of calls to dot-dashing loop below
+			for (int j = 0; j < count; ++j) {
+				double xstart = startperpx - diag*cang;
+				double ystart = startperpy - diag*sang;
+				double xend = 0;
+				double yend = 0;
+				for (int k = 0; k < nrep; ++k) {
+					int i = k % ndash;
+					double xinc = (double) pls->mark[i] * FACTOR * cang;
+					double yinc = (double) pls->mark[i] * FACTOR * sang;
+					double xstep = (double) (pls->mark[i] + pls->space[i]) * FACTOR * cang;
+					double ystep = (double) (pls->mark[i] + pls->space[i]) * FACTOR * sang;
+					xend = xstart + xinc;
+					yend = ystart + yinc;
+					for (int iw = 0; iw < w; iw++) draw_line_canvas(pls, canvas, xstart + iw, ystart + iw, xend + iw, yend + iw);
+					xstart += xstep;
+					ystart += ystep;
+				}
+				startperpx += spacingx;
+				startperpy += spacingy;
+			}
+		}
+	}
+	
+	for (int j = 0, jref = N - (n + yoff - 1); j < n; ++j, ++jref) {
+		int ref = 3 * M * jref;
+		for (int i = 0; i < m; ++i) {
+			if (mask[(n - j - 1) * m + i] > 127) {
+				int iref = xoff + i;
+				int ref2 = ref + 3 * iref;
+				if (canvas[ref2]) {
+					mem[ref2++] = r;
+					mem[ref2++] = g;
+					mem[ref2] = b;
+				}
+			}
+		}
+	}
+	free(canvas);
+}
+static void FillRegion(PLStream *pls, PLINT m, PLINT n, PLINT xoff, PLINT yoff, unsigned char* mask) {
+	PLINT M = pls->phyxma;
+	PLINT N = pls->phyyma;
+	unsigned char *mem = (unsigned char *) pls->dev;
 	unsigned char r = pls->curcolor.r;
 	unsigned char g = pls->curcolor.g;
 	unsigned char b = pls->curcolor.b;
@@ -395,6 +522,46 @@ void pathFill(PLStream *pls) {
 			}
 		}
 	}
+}
+//--------------------------------------------------------------------------
+//  static void fill_path( PLStream *pls )
+//
+//  Fill special arrangement of values defining multiple path at once
+//--------------------------------------------------------------------------
+
+static void path_fill_mem(PLStream *pls) {
+
+	if (Status3D == 1) { //enable use everywhere.
+		//perform conversion on the fly
+		for (PLINT i = 0; i < pls->dev_npath; ++i) {
+			PLINT *x = pls->dev_pathx[i];
+			PLINT *y = pls->dev_pathy[i];
+			for (PLINT j = 0; j < pls->dev_pathnxy[i]; ++j) {
+				// 3D convert, must take into account that y is inverted.
+				int ix = x[j];
+				int iy = y[j];
+				if (ix >= 0) { //avoid transforming the negative codes...
+					SelfTransform3D(&ix, &iy);
+					x[j] = ix;
+					y[j] = iy;
+				}
+			}
+		}
+	}
+	pathFill(pls);
+}
+
+void pathFill(PLStream *pls) {
+	PLINT M = pls->phyxma;
+	PLINT N = pls->phyyma;
+	PLINT m, n, xoff, yoff;
+	unsigned char* mask = pathFillMask(pls, M, N, &m, &n, &xoff, &yoff);
+	if (mask == NULL) return;
+	  if (pls->patt) {
+		  HatchRegion(pls, m, n, xoff, yoff, mask);
+	  }	else {
+		  FillRegion(pls, m, n, xoff, yoff, mask);
+	  }
 	free(mask);
 }
 
