@@ -134,7 +134,7 @@ public:
   virtual bool HasCrossHair() {return true;}
   void UnMapWindowAndSetPixmapProperty();
   virtual DByteGDL* GetBitmapData(int xoff, int yoff, int nx, int ny) final;
-  void Color( ULong color, DLong decomposed);
+  //void Color( ULong color, DLong decomposed);
 //  void Update(){plstream::cmd(PLESC_EXPOSE, NULL);}
   
   //GD: overloading scmap0 to accelerate plots for X11 and possibly others

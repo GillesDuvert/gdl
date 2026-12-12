@@ -777,35 +777,37 @@ bool GDLXStream::PaintImage(unsigned char *idata, PLINT nx, PLINT ny, DLong *pos
   return true;
 }
 
-void GDLXStream::Color( ULong color, DLong decomposed ) {
-  XwDev *dev = (XwDev *) pls->dev;
-  XwDisplay *xwd = (XwDisplay *) dev->xwd;
-  if (xwd->rw_cmap)  { //not treated here, revert to safety with plplot's overhead.
-    if ( decomposed == 0 ) { //get current colormap
-      plstream::col0( color & 0xFF ); //just set color index [0..255]. simple and fast.
-    } else {
-      GDLGStream::SetColorMap1SingleColor(color);
-      plstream::col1(1);
-    }
-    return;
-  }
-  unsigned int curcolor;
-  DByte r, g, b;
-  if ( decomposed == 0 ) { //get current colormap
-    //load original table
-    GDLCT* actCT = GraphicsDevice::GetCT();
-    actCT->Get(color & 0xFF,r,g,b);
-  } else { 
-  //truecolor=decomposed case
-    r = (color & 0xFF);
-    g = (color >> 8 & 0xFF);
-    b = (color >> 16 & 0xFF);
-  }
-  curcolor= ( (unsigned long) (r) << (ffs(xwd->visual->red_mask)-1)) +
-    ((unsigned long)(g) << (ffs(xwd->visual->green_mask)-1) ) +
-    ((unsigned long)(b) << (ffs(xwd->visual->blue_mask)-1) );
-  XSetForeground( xwd->display, dev->gc, curcolor);
-}
+// DO NOT use.  Direct setting of color here makes a mess with the complicated color useage of plplot (to be simplified)
+
+//void GDLXStream::Color( ULong color, DLong decomposed ) {
+//  XwDev *dev = (XwDev *) pls->dev;
+//  XwDisplay *xwd = (XwDisplay *) dev->xwd;
+//  if (xwd->rw_cmap)  { //not treated here, revert to safety with plplot's overhead.
+//    if ( decomposed == 0 ) { //get current colormap
+//      plstream::col0( color & 0xFF ); //just set color index [0..255]. simple and fast.
+//    } else {
+//      GDLGStream::SetColorMap1SingleColor(color);
+//      plstream::col1(1);
+//    }
+//    return;
+//  }
+//  unsigned int curcolor;
+//  DByte r, g, b;
+//  if ( decomposed == 0 ) { //get current colormap
+//    //load original table
+//    GDLCT* actCT = GraphicsDevice::GetCT();
+//    actCT->Get(color & 0xFF,r,g,b);
+//  } else { 
+//  //truecolor=decomposed case
+//    r = (color & 0xFF);
+//    g = (color >> 8 & 0xFF);
+//    b = (color >> 16 & 0xFF);
+//  }
+//  curcolor= ( (unsigned long) (r) << (ffs(xwd->visual->red_mask)-1)) +
+//    ((unsigned long)(g) << (ffs(xwd->visual->green_mask)-1) ) +
+//    ((unsigned long)(b) << (ffs(xwd->visual->blue_mask)-1) );
+//  XSetForeground( xwd->display, dev->gc, curcolor);
+//}
 
 DByteGDL* GDLXStream::GetBitmapData(int xoff, int yoff, int nx, int ny) {
 //  plstream::cmd( PLESC_FLUSH, NULL );
