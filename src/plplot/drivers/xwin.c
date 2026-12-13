@@ -805,7 +805,7 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
         ResizeCmd( pls, (PLDisplay *) ptr );
         break;
 
-    case PLESC_XORMOD:
+    case PLESC_GRAPHIC_FUNCTION:
         AnyMod( pls, (PLINT *) ptr );
         break;
 
