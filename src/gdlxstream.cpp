@@ -107,7 +107,7 @@ bool GDLXStream::SetGraphicsFunction( long value) {
     XwDisplay *xwd = (XwDisplay *) dev->xwd;
 //    int ret=XChangeGC( xwd->display, dev->gc, GCFunction, &gcValues );
 	
-	plstream::cmd( PLESC_XORMOD, &value ); //the xwin driver accepts all these functions
+	plstream::cmd( PLESC_GRAPHIC_FUNCTION, &value ); //the xwin driver accepts all these functions
 	return true;
 }
 
