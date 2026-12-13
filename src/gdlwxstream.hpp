@@ -86,6 +86,7 @@ public:
     bool HasSafeDoubleBuffering(){return ( streamDC->GetLogicalFunction() == wxCOPY);};
     bool PaintImage(unsigned char *idata, PLINT nx, PLINT ny, DLong *pos,
 		   DLong trueColorOrder, DLong channel, DLong Mode=GDL_COPY);
+	bool PassImageAsPattern(unsigned char *idata, PLINT nx, PLINT ny, DLong tru, PLFLT ori=0);
     virtual bool HasCrossHair() {return true;}
     bool SetGraphicsFunction( long value);
     bool GetWindowPosition(long& xpos, long& ypos );

@@ -147,6 +147,15 @@ void wxPLDevGC::FillPolygon(PLStream *pls) {
   short* x = pls->dev_x;
   short* y = pls->dev_y;
 
+  if (pls->patt) {
+     m_context->SetBrush(CreateAngledHatchBrush(pls));
+  } else if (pls->patternFill) {
+    wxImage* pattern=(wxImage*)(pls->thePatternBase64);
+    wxBitmap patternBmp(*pattern);
+    wxBrush brush(patternBmp);
+    m_context->SetBrush(brush);
+  } 
+
   if (pls->dev_npts == 4) // Check if it's a rectangle. If so, it can be made faster to display
   {
     if (x[0] == x[1] && x[2] == x[3] && y[0] == y[3] && y[1] == y[2])
@@ -195,7 +204,7 @@ void wxPLDevGC::FillPolygon(PLStream *pls) {
       path.AddLineToPoint(x[i] / scalex, height - y[i] / scaley);
     path.CloseSubpath();
 
-    if (pls->dev_eofill)
+ if (pls->dev_eofill)
       m_context->DrawPath(path, wxODDEVEN_RULE);
     else
       m_context->DrawPath(path, wxWINDING_RULE);
@@ -456,8 +465,8 @@ void wxPLDevGC::SetExternalBuffer( void* dc )
 //  m_dc=(wxDC*) svg; // new  	wxSVGFileDC ("output.svg", 1024, 680, 72);
 //  m_context = svg->GetGraphicsContext 	( 		) 	;
  // 
-    char* do_antialias = getenv("GDL_DO_ANTIALIASING");
-    if (do_antialias == NULL) m_context->SetAntialiasMode(wxANTIALIAS_NONE); //GD May 2022 force no antialias as antialiasing prevents erasing lines by redrawing them ontop by a color 0.
+    char* do_antialias = getenv("GDL_NO_ANTIALIASING");
+    if (do_antialias != NULL) m_context->SetAntialiasMode(wxANTIALIAS_NONE); //GD May 2022 force no antialias as antialiasing prevents erasing lines by redrawing them ontop by a color 0.
 	//NOTE: antialiasing and no double buffer makes plots very slow.
     ready     = true;
 //    ownGUI    = false;

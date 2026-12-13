@@ -46,7 +46,7 @@
 #define NEED_PLDEBUG
 
 #include "plplotP.h"
-// our rasterizer used: the stbtt one, version 1 (2 would be too much ?)
+// our rasterizer used: the stbtt one, version 1 . 2 does not work for EOFILL, and we need EOFILL
 #define STB_TRUETYPE_IMPLEMENTATION 
 #define STBTT_RASTERIZER_VERSION 1
 #include "stb_truetype.h"

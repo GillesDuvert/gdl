@@ -567,7 +567,7 @@ void plD_esc_wxwidgets( PLStream *pls, PLINT op, void *ptr )
     case PLESC_FILL_PATH:
         fill_path( pls );
         break;
-    case PLESC_XORMOD:
+    case PLESC_GRAPHIC_FUNCTION:
         dev->AnyMod(*(PLINT*)ptr);
         break;
 

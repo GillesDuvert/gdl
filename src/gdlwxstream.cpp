@@ -389,7 +389,12 @@ wxNativePixelData::Iterator p(data);
   Refresh(); //see #1509 //after a Blit Refresh is MANDATORY.
   return true;
 }
-
+bool GDLWXStream::PassImageAsPattern(unsigned char *idata, PLINT nx, PLINT ny, DLong tru, PLFLT ori) {
+  wxImage *pattern=new wxImage(nx,ny,idata, NULL, false);
+  pls->patternFill=1;
+  pls->thePatternBase64=(unsigned char*)pattern;
+  return true;
+}
 bool GDLWXStream::SetGraphicsFunction(long value) {
   streamDC->SetLogicalFunction(translate_graphic_function(value));
  return true;

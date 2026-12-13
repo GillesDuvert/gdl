@@ -485,20 +485,20 @@ void plD_esc_ps( PLStream *pls, PLINT op, void *ptr )
 
     }
 }
-#define PS_STYLE_FACTOR (1e-4/2.54*plsc->xdpi)
 static void define_pattern(PLStream *pls, char* id) {
+    float FACTOR=(1e-4/2.54*pls->xdpi);
     PSDev *psDev;
 
     psDev = pls->dev;
 	int total = 0;
-	for (int i = 0; i < plsc->lineStyleNumberOfElements; i++) {
-		total += plsc->mark[i];
-		total += plsc->space[i];
+	for (int i = 0; i < pls->lineStyleNumberOfElements; i++) {
+		total += pls->mark[i];
+		total += pls->space[i];
 	}
 	float thick = pls->width;
-	float neededLength = (total == 0) ? 10 : (float) total * PS_STYLE_FACTOR;
-    float sep = MAX(2, pls->delta[0] * PS_STYLE_FACTOR);
-	float rot = (float) plsc->inclin[0] / 10.;
+	float neededLength = (total == 0) ? 10 : (float) total * FACTOR;
+    float sep = MAX(2, pls->delta[0] * FACTOR);
+	float rot = (float) pls->inclin[0] / 10.;
 	int ix = neededLength + thick;
 	int iy = sep;
 	ix = MAX(10 + sep, ix);
@@ -507,17 +507,17 @@ static void define_pattern(PLStream *pls, char* id) {
 	pls->linepos += fprintf(OF, "\ngsave matrix defaultmatrix setmatrix %f rotate %f setlinewidth %%use defaultmatrix for patterns\n",rot, thick);
 	pls->linepos += fprintf(OF, " << /PatternType 1\n/PaintType 2 /TilingType 1 /BBox [ %d %d %d %d ] "
 			" /XStep %d /YStep %d /PaintProc \n{ pop ", 0, 0, ix, iy, ix, iy);
-	if (plsc->lineStyleNumberOfElements == 0) {
+	if (pls->lineStyleNumberOfElements == 0) {
 		int start = 0;
 		int end = ix;
 		pls->linepos += fprintf(OF, " %d %d moveto %d %d lineto stroke ", start, iy / 2, end , iy / 2);
 	} else {
 		int start = 0;
 		int end = 0;
-		for (int i = 0; i < plsc->lineStyleNumberOfElements; i++) {
-			end = start + (float) plsc->mark[i] * PS_STYLE_FACTOR;
+		for (int i = 0; i < pls->lineStyleNumberOfElements; i++) {
+			end = start + (float) pls->mark[i] * FACTOR;
   		    pls->linepos += fprintf(OF, " %d %d moveto %d %d lineto ", start, iy / 2, end , iy / 2);
-			start += (float) (plsc->mark[i] + plsc->space[i]) * PS_STYLE_FACTOR;
+			start += (float) (pls->mark[i] + pls->space[i]) * FACTOR;
 		}
 		pls->linepos += fprintf(OF, " stroke ");
 	}
@@ -533,7 +533,7 @@ poly_line(PLStream *pls, short *xa, short *ya, PLINT npts, short fill)
 {
 	char buf[32];
 	PSDev *dev = (PSDev *) pls->dev;
-	if (plsc->patt) {
+	if (pls->patt) {
 		define_pattern(pls,buf);
 	}
 	PLINT n, ix, iy;
@@ -569,7 +569,7 @@ poly_line(PLStream *pls, short *xa, short *ya, PLINT npts, short fill)
 	dev->xold = PL_UNDEFINED;
 	dev->yold = PL_UNDEFINED;
 	if (fill) {
-		if (plsc->patt) {
+		if (pls->patt) {
 			if (pls->color) {
 				PLFLT r = ((PLFLT) pls->curcolor.r) / 255.0;
 				PLFLT g = ((PLFLT) pls->curcolor.g) / 255.0;
@@ -623,7 +623,7 @@ static void
 FillPath(PLStream *pls) {
 	char buf[32];
 	PSDev *dev = (PSDev *) pls->dev;
-	if (plsc->patt) {
+	if (pls->patt) {
 		define_pattern(pls,buf);
 	}
 	pls->linepos += fprintf(OF, " Z gsave N "); //newpath0;
@@ -718,7 +718,7 @@ FillPath(PLStream *pls) {
 	}
 	dev->xold = PL_UNDEFINED;
 	dev->yold = PL_UNDEFINED;
-	if (plsc->patt) {
+	if (pls->patt) {
 		if (pls->color) {
 			PLFLT r = ((PLFLT) pls->curcolor.r) / 255.0;
 			PLFLT g = ((PLFLT) pls->curcolor.g) / 255.0;
@@ -729,7 +729,7 @@ FillPath(PLStream *pls) {
 			PLFLT r = ((PLFLT) pls->curcolor.r) / 255.0;
 			pls->linepos += fprintf(OF, " %.4f  %s setpattern fill grestore\n", 1.0 - r, buf);
 		}
-	} else if (plsc->patternFill) {
+	} else if (pls->patternFill) { //do nothing the C++ code has already made the necessary
 	} else {
 		if (pls->dev_eofill)
 			pls->linepos += fprintf(OF, " E ");

@@ -253,6 +253,11 @@ void c_plfill_one( PLINT n, PLFLT_VECTOR x, PLFLT_VECTOR y, void (func)( short *
 void
 c_plfill(PLINT n, PLFLT_VECTOR x, PLFLT_VECTOR y) {
 	c_plfill_one(n, x, y, plP_fill);
+/*
+	PLINT nelem[1];
+	nelem[0]=n;
+	c_plfill_multi(1, &x, &y, nelem);
+*/
 }
 void
 c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem) {

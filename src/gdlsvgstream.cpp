@@ -341,7 +341,7 @@ bool GDLSVGStream::PassImageAsPattern(unsigned char *idata, PLINT nx, PLINT ny, 
   }
   pls->bytecnt += fprintf(pls->OutFile, "\"/>\n</pattern>\n");
   pls->patternFill=1;
-  pls->thePatternBase64=(const unsigned char*)id;
+  pls->thePatternBase64=(unsigned char*)id;
   return true;
 }
 

@@ -624,7 +624,7 @@ typedef struct
 
     PLINT patt, inclin[2], delta[2], nps, doPatternedFills;
 	PLINT patternFill;
-	const unsigned char* thePatternBase64; 
+	unsigned char* thePatternBase64; 
 
 // Variables used in line drawing
 

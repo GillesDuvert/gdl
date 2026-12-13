@@ -282,7 +282,7 @@ typedef PLINT ( *PLDEFINED_callback )( PLFLT x, PLFLT y );
 #define PLESC_GETC                      13 // get cursor position
 #define PLESC_SWIN                      14 // set window parameters
 #define PLESC_DOUBLEBUFFERING           15 // configure double buffering
-#define PLESC_XORMOD                    16 // set xor mode
+#define PLESC_GRAPHIC_FUNCTION          16 // set graphics function
 #define PLESC_SET_COMPRESSION           17 // AFR: set compression
 #define PLESC_CLEAR                     18 // RL: clear graphics region
 #define PLESC_DASH                      19 // RL: draw dashed line
