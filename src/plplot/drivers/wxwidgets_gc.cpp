@@ -205,9 +205,9 @@ void wxPLDevGC::FillPolygon(PLStream *pls) {
     path.CloseSubpath();
 
  if (pls->dev_eofill)
-      m_context->DrawPath(path, wxODDEVEN_RULE);
+      m_context->FillPath(path, wxODDEVEN_RULE);
     else
-      m_context->DrawPath(path, wxWINDING_RULE);
+      m_context->FillPath(path, wxWINDING_RULE);
 
     wxDouble bx, by, bw, bh;
     path.GetBox(&bx, &by, &bw, &bh);
