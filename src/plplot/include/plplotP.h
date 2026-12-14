@@ -487,6 +487,12 @@ plP_plfclp( PLINT *x, PLINT *y, PLINT npts,
             PLINT xmin, PLINT xmax, PLINT ymin, PLINT ymax,
             void ( *draw )( short *, short *, PLINT ) );
 
+// given a simple polygon, produces a clipped, close, polygon
+void
+plP_clippolygon( PLINT *x, PLINT *y, PLINT npts,
+            PLINT xmin, PLINT xmax, PLINT ymin, PLINT ymax,
+            PLINT *xclp, PLINT *yclp, PLINT* ncpts);
+
 // Clip a polygon to the 3d bounding plane
 int
 plP_clip_poly( int Ni, PLFLT *Vi[3], int axis, PLFLT dir, PLFLT offset );
