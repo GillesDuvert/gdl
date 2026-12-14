@@ -414,10 +414,6 @@ public:
     void ptex( PLFLT x, PLFLT y, PLFLT dx, PLFLT dy, PLFLT just,
                const char *text );
 
-// Get the world coordinates associated with device coordinates
-
-    PLINT translatecursor( PLGraphicsIn *gin );
-
 // Replays contents of plot buffer to current device/file.
 
     void replot( void );
@@ -904,9 +900,6 @@ public:
     void rgbhls( PLFLT r, PLFLT g, PLFLT b,
                  PLFLT *p_h, PLFLT *p_l, PLFLT *p_s );
 
-// Wait for graphics input event and translate to world coordinates
-
-    PLINT GetCursor( PLGraphicsIn *plg );
 
 };
 

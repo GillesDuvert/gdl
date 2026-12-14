@@ -593,15 +593,6 @@ void plstream::ptex( PLFLT x, PLFLT y, PLFLT dx, PLFLT dy, PLFLT just,
     plptex( x, y, dx, dy, just, text );
 }
 
-// Get the world coordinates associated with device coordinates
-
-PLINT plstream::translatecursor( PLGraphicsIn *gin )
-{
-    set_stream();
-
-    return plTranslateCursor( gin );
-}
-
 // Set character height.
 
 void plstream::schr( PLFLT def, PLFLT scale )
@@ -1255,14 +1246,6 @@ void plstream::rgbhls( PLFLT r, PLFLT g, PLFLT b, PLFLT *p_h, PLFLT *p_l,
     ::c_plrgbhls( r, g, b, p_h, p_l, p_s );
 }
 
-// Wait for right button mouse event and translate to world coordinates
-
-PLINT plstream::GetCursor( PLGraphicsIn *gin )
-{
-    set_stream();
-
-    return plGetCursor( gin );
-}
 
 //--------------------------------------------------------------------------
 //                              end of plstream.cc

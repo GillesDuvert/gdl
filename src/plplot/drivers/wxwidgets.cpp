@@ -592,12 +592,6 @@ void plD_esc_wxwidgets( PLStream *pls, PLINT op, void *ptr )
     case PLESC_FLUSH:        // forced update of the window
         break;
 
-    case PLESC_GETC:
-      printf("Wrongly calling PLESC_GETC, FIXME!\n");
-//        if ( dev->ownGUI )
-//            GetCursorCmd( pls, (PLGraphicsIn *) ptr );
-        break;
-
     case PLESC_GETBACKEND:
         *( (int *) ptr ) = dev->backend;
         break;
