@@ -805,7 +805,6 @@ namespace lib {
         if (doContourColors) actStream->SetColorMap1Table(nlevel, contour_colors, decomposed); //load colormap1 with given colors (decomposed or not))
         else if (nlevel > 1) actStream->SetColorMap1DefaultColors(nlevel, decomposed); // if 1 contour, it is in foreground color.
 
-        if (!doContourColors) gdlSetGraphicsForegroundColorFromKw(e, actStream);
         if (fill) { //may be cell_fill
           if (hachures) {
             // apparently, if /NOERASE ( i.e. the intention is to draw hatching above something ) then:
@@ -856,6 +855,7 @@ namespace lib {
               }
             }
         } else { //no fill = contours . use normal pen procedures.
+          if (!doContourColors) gdlSetGraphicsForegroundColorFromKw(e, actStream);
           DFloat referencePenThickness;
           if (!dothick) {
             gdlSetPenThickness(e, actStream);
