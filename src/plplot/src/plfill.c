@@ -180,6 +180,7 @@ c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem
 		PLINT** xpoly = (PLINT**) malloc(npoly * sizeof (PLINT*));
 		PLINT** ypoly = (PLINT**) malloc(npoly * sizeof (PLINT*));
 		PLINT* pathsize = (PLINT*) malloc(npoly * sizeof (PLINT));
+		int ipolyOK=0;
 		for (int ipoly = 0; ipoly < npoly; ++ipoly) {
 			PLINT npts=nelem[ipoly];
 			// transform & clip each polygon. Needs another intermediary x and y, integers as x and y are const.
@@ -196,35 +197,43 @@ c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem
 			}
 			//need to clip 1 pixel less than plsc->clp*** box otherwise problems with some drivers (x11, mem)
 			plP_clippolygon( xint, yint, nelem[ipoly],plsc->clpxmi+1, plsc->clpxma-1, plsc->clpymi+1, plsc->clpyma-1, xclp, yclp, &ncpts);
-			if (ncpts == 0 ) {pathsize[ipoly]=0;goto next;}
-			pathsize[ipoly]=2 * (ncpts+1) -1; //[val, nelem[ipoly)-1 x [-1, val] + [-1, val] for closing the path.
-			xpoly[ipoly]=(PLINT*) malloc(pathsize[ipoly] * sizeof (PLINT));
-			ypoly[ipoly]=(PLINT*) malloc(pathsize[ipoly] * sizeof (PLINT));
-			xpoly[ipoly][0] = xclp[0];
-			ypoly[ipoly][0] = yclp[0];
-			int k=1;
-			for (int i = 1; i< ncpts; ++i) {
-				xpoly[ipoly][k]=-1; //code
-				k++;
-				xpoly[ipoly][k] = xclp[i];
-				ypoly[ipoly][k] = yclp[i];
-				k++;
-			}
-			//close path
-			xpoly[ipoly][k]=-1; //code
-			k++;
-			xpoly[ipoly][k] = xpoly[ipoly][0];
-			ypoly[ipoly][k] = ypoly[ipoly][0];
-			k++;
-			// free clipped intermediaries
-next:		free(xint);
-			free(yint);
-			free(xclp);
-			free(yclp);
-		}
-		plP_pathfill(xpoly, ypoly, pathsize, npoly, 1); //use dev_eofill
 
-		for (int ipoly = 0; ipoly < npoly; ++ipoly) {
+			if (ncpts > 2 ) { //protection against invalid polygons after clip
+				pathsize[ipolyOK]=2 * (ncpts+1) -1; //[val, nelem[ipolyOK)-1 x [-1, val] + [-1, val] for closing the path.
+				xpoly[ipolyOK]=(PLINT*) malloc(pathsize[ipoly] * sizeof (PLINT));
+				ypoly[ipolyOK]=(PLINT*) malloc(pathsize[ipoly] * sizeof (PLINT));
+				xpoly[ipolyOK][0] = xclp[0];
+				ypoly[ipolyOK][0] = yclp[0];
+				int k=1;
+				for (int i = 1; i< ncpts; ++i) {
+					xpoly[ipolyOK][k]=-1; //code
+					k++;
+					xpoly[ipolyOK][k] = xclp[i];
+					ypoly[ipolyOK][k] = yclp[i];
+					k++;
+				}
+				//close path
+				xpoly[ipolyOK][k]=-1; //code
+				k++;
+				xpoly[ipolyOK][k] = xpoly[ipolyOK][0];
+				ypoly[ipolyOK][k] = ypoly[ipolyOK][0];
+				k++;
+				// free clipped intermediaries
+			    free(xint);
+				free(yint);
+				free(xclp);
+				free(yclp);
+				ipolyOK++; //increment number of good polys
+			} else {
+			    free(xint);
+				free(yint);
+				free(xclp);
+				free(yclp);
+			}
+		}
+		if (ipolyOK) plP_pathfill(xpoly, ypoly, pathsize, ipolyOK, 1); //use dev_eofill
+
+		for (int ipoly = 0; ipoly < ipolyOK; ++ipoly) {
 			free(xpoly[ipoly]);
 			free(ypoly[ipoly]);
 		}
