@@ -342,7 +342,12 @@ void wxPLDevGC::FillPath(PLStream *pls) {
   // Log_Verbose( "%s", __FUNCTION__ );
   if (pls->patt) {
      m_context->SetBrush(CreateAngledHatchBrush(pls));
-  }
+  } else if (pls->patternFill) {
+    wxImage* pattern=(wxImage*)(pls->thePatternBase64);
+    wxBitmap patternBmp(*pattern);
+    wxBrush brush(patternBmp);
+    m_context->SetBrush(brush);
+  } 
   wxGraphicsPath path = m_context->CreatePath();
   for (int i = 0; i < pls->dev_npath; ++i) {
     PLINT* x = pls->dev_pathx[i];
@@ -372,7 +377,7 @@ void wxPLDevGC::FillPath(PLStream *pls) {
     m_context->FillPath(path, wxODDEVEN_RULE);
   else
     m_context->FillPath(path, wxWINDING_RULE);
-
+   if (pls->patternFill) pls->patternFill=0;
   wxDouble bx, by, bw, bh;
   path.GetBox(&bx, &by, &bw, &bh);
   AddtoClipRegion((int) bx, (int) by, (int) (bx + bw), (int) (by +bh));

@@ -651,7 +651,29 @@ unsigned long event_mask = (EnterWindowMask| LeaveWindowMask | KeyPressMask  | K
 //  XFlush(xwd->display);
   return status;
 }
+bool GDLXStream::PassImageAsPattern(unsigned char *idata, PLINT nx, PLINT ny, DLong tru, PLFLT ori){
+  XwDev *dev = (XwDev *) pls->dev;
+  XwDisplay *xwd = (XwDisplay *) dev->xwd;
+  void *imgData=malloc(nx*ny*4); //too much size allocated, but keeps X11 happy (no need of scanline length computation)
 
+  XImage *ximg = XCreateImage(xwd->display, xwd->visual, xwd->depth, ZPixmap, 0, (char*)imgData , nx, ny, 8, 0); //8 seems reasonable, see XCreateImage doc.
+  PLINT ix, iy;
+  XColor curcolor;
+  curcolor = xwd->fgcolor; //default
+  PLINT iclr1, ired, igrn, iblu;
+  for (ix = 0; ix < nx; ++ix) {
+    for (iy = 0; iy < ny; ++iy) {
+      ired = idata[3 * (iy * nx + ix) + 0];
+      igrn = idata[3 * (iy * nx + ix) + 1];
+      iblu = idata[3 * (iy * nx + ix) + 2];
+      curcolor.pixel = ired * 256 * 256 + igrn * 256 + iblu;
+      XPutPixel(ximg, ix, ny-1-iy, curcolor.pixel); //ximg IS reversed allways.
+    }
+  }
+  pls->patternFill=1;
+  pls->thePatternBase64=(unsigned char*)ximg;
+  return true;
+}
 bool GDLXStream::PaintImage(unsigned char *idata, PLINT nx, PLINT ny, DLong *pos,
   DLong trueColorOrder, DLong chan, DLong Mode) {
 

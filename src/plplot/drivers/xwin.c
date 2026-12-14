@@ -900,7 +900,7 @@ GetCursorCmd( PLStream *pls, PLGraphicsIn *ptr )
 static void
 FillPolygonCmd( PLStream *pls )
 {
-    XwDev     *dev = (XwDev *) pls->dev;
+   XwDev     *dev = (XwDev *) pls->dev;
     XwDisplay *xwd = (XwDisplay *) dev->xwd;
     XPoint    _pts[PL_MAXPOLY];
     XPoint    *pts;
@@ -1107,9 +1107,22 @@ static void HatchRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, 
 	}
 }
 static void FillRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, XImage *ximg, XColor curcolor){
-	for (int j=0; j<ny; ++j) {
+  for (int j=0; j<ny; ++j) {
 		for (int i=0; i<nx; ++i) {
 			if (mask[(ny-j-1)*nx+i]>0) XPutPixel( ximg, i, j, curcolor.pixel);
+		}
+	}
+}
+static void PatternFillRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, XImage *ximg,XImage *pat){
+  printf( "%s\n", __FUNCTION__ );
+  int w=pat->width;
+	int h=pat->height;
+	for (int j=0; j<ny; ++j) {
+		for (int i=0; i<nx; ++i) {
+			if (mask[(ny-j-1)*nx+i]>0) {
+				unsigned long pix=XGetPixel(pat,i%w,j%h);
+				XPutPixel( ximg, i, j, pix);
+			}
 		}
 	}
 }
@@ -1150,7 +1163,10 @@ DoFillPath(PLStream *pls) {
 		curcolor = xwd->fgcolor;
   if (pls->patt) {
 	  HatchRegion(pls, nx, ny, mask, ximg, curcolor);
-  }	else {
+  } else if (pls->patternFill) {
+    XImage* pattern=(XImage*)(pls->thePatternBase64);
+	PatternFillRegion(pls, nx, ny, mask, ximg, pattern);
+  } else {
 	  FillRegion(pls, nx, ny, mask, ximg, curcolor);
   }
   if (dev->write_to_pixmap == 1)
@@ -1162,6 +1178,10 @@ DoFillPath(PLStream *pls) {
     xoff, dev->height-yoff-ny, nx, ny);
 
     XDestroyImage( ximg );
+	if (pls->patternFill) {	
+		pls->patternFill=0;
+		XDestroyImage((XImage*)(pls->thePatternBase64));
+	}
 	free(mask);
 }
 
