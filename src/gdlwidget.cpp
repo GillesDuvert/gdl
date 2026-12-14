@@ -209,7 +209,7 @@ public:
  wxDECLARE_APP(wxAppGDL); //wxAppGDL is equivalent to wxGetApp()
  
   void GDLWidget::CallWXEventLoop(){
-    wxGetApp().Yield();
+    wxGetApp().MyLoop();
   }
 class GDLWidgetTable;
 
