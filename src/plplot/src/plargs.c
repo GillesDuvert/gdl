@@ -162,7 +162,6 @@ static int opt_mfo( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
 static int opt_ncol0( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
 static int opt_ncol1( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
 static int opt_nopixmap( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
-static int opt_np( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
 static int opt_o( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
 static int opt_ori( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
 static int opt_plserver( PLCHAR_VECTOR, PLCHAR_VECTOR, void * );
@@ -532,15 +531,6 @@ static PLOptionTable ploption_table[] = {
         PL_OPT_FUNC,
         "-db",
         "Double buffer X window output"
-    },
-    {
-        "np",                   // Page pause off switch
-        opt_np,
-        NULL,
-        NULL,
-        PL_OPT_FUNC,
-        "-np",
-        "No pause between pages"
     },
     {
         "bufmax",               // # bytes sent before flushing output
@@ -2462,26 +2452,6 @@ opt_fflen( PLCHAR_VECTOR PL_UNUSED( opt ), PLCHAR_VECTOR opt_arg, void * PL_UNUS
 }
 */
 
-//--------------------------------------------------------------------------
-// opt_np()
-//
-//! Performs appropriate action for option "np":
-//! Disables pause between pages
-//!
-//! @param PL_UNUSED( opt ) Not used.
-//! @param PL_UNUSED( opt_arg ) Not used.
-//! @param PL_UNUSED( client_data ) Not used.
-//!
-//! returns 0.
-//!
-//--------------------------------------------------------------------------
-
-static int
-opt_np( PLCHAR_VECTOR PL_UNUSED( opt ), PLCHAR_VECTOR PL_UNUSED( opt_arg ), void * PL_UNUSED( client_data ) )
-{
-    plspause( 0 );
-    return 0;
-}
 
 //--------------------------------------------------------------------------
 // opt_db()

@@ -1826,7 +1826,6 @@ ClientEH( PLStream *pls, XEvent *event )
 
     if ( (Atom) event->xclient.data.l[0] == XInternAtom( xwd->display, "WM_DELETE_WINDOW", False ) )
     {
-        pls->nopause        = TRUE;
         pls->stream_closed  = TRUE;
         dev->exit_eventloop = TRUE;
         // plexit( "" );
@@ -1995,7 +1994,6 @@ ProcessKey( PLStream *pls )
 
     case 'Q':
         // Terminate on a 'Q' (not 'q', since it's too easy to hit by mistake)
-        pls->nopause = TRUE;
         plexit( "" );
         break;
 

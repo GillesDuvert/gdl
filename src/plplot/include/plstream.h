@@ -608,10 +608,6 @@ public:
     void spage( PLFLT xp, PLFLT yp, PLINT xleng, PLINT yleng,
                 PLINT xoff, PLINT yoff );
 
-// Set the pause (on end-of-page) status
-
-    void spause( bool pause );
-
 // Set the colors for color table 0 from a cmap0 file
 
     void spal0( const char *filename );

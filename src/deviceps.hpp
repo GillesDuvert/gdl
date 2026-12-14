@@ -73,9 +73,6 @@ class DevicePS: public GraphicsDevice
 
 		actStream->spage(PS_DPI, PS_DPI, XPageSize * 72 * PS_CM2IN, YPageSize * 72 * PS_CM2IN, XOffset * 72 * PS_CM2IN, YOffset * 72 * PS_CM2IN);
 
-		// no pause on destruction
-		actStream->spause(false);
-
 		PLINT r[ctSize], g[ctSize], b[ctSize];
 		actCT.Get(r, g, b);
 		actStream->SetColorMap0(r, g, b, ctSize);

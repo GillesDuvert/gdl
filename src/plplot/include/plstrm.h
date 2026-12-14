@@ -518,7 +518,7 @@ typedef struct
 // Variables used for interacting with or by device driver
 
     PLINT   plbuf_read, plbuf_write;
-    PLINT   device, dev_minor, termin, graphx, nopause;
+    PLINT   device, dev_minor, termin, graphx;
     PLINT   color, colorset;
     PLINT   family, member, finc, fflen, bytemax, famadv;
     PLINT   dev_fill0, dev_fill1, dev_dash, dev_di, dev_flush, dev_swin;

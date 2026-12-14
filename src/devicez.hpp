@@ -70,9 +70,6 @@ class DeviceZ : public GraphicsDevice {
 		// make it known to plplot
 		plsmem(actX, actY, memBuffer, zBuffer);
 
-		// no pause on destruction
-		actStream->spause(false);
-
 		// we want color
 		actStream->scolor(1);
 

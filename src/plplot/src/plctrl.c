@@ -1944,7 +1944,6 @@ plexit( PLCHAR_VECTOR errormsg )
     if ( exit_handler != NULL )
         status = ( *exit_handler )( errormsg );
 
-    plsc->nopause = 1;
     if ( *errormsg != '\0' )
     {
         fprintf( stderr, "\n*** PLPLOT ERROR, IMMEDIATE EXIT ***\n" );

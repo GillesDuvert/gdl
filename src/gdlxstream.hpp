@@ -40,9 +40,6 @@ public:
     buf[ 255] = 0;
     setopt("plwindow", buf);
 
-    // no pause on win destruction
-    plstream::spause(false);
-
     // we want color
     plstream::scolor(1);
 

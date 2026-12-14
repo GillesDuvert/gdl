@@ -298,25 +298,6 @@ plP_swin( PLWindow *plwin )
     }
 }
 
-// Calls the device specific wait for user input function.  This
-// action depends on the state of the nopause flag and whether
-// user input is supported by the driver.
-
-void
-plP_wait( void )
-{
-    // If the nopause is disabled (which means pauses are wanted) and the
-    // the device supports waiting for user input
-    if ( !plsc->nopause && *plsc->dispatch_table->pl_wait != NULL )
-    {
-        char *save_locale = plsave_set_locale();
-        if ( !plsc->stream_closed )
-        {
-            ( *plsc->dispatch_table->pl_wait )( (struct PLStream_struct *) plsc );
-        }
-        plrestore_locale( save_locale );
-    }
-}
 
 //--------------------------------------------------------------------------
 //  Drawing commands.
@@ -1598,7 +1579,6 @@ c_plend1( void )
     if ( plsc->level > 0 )
     {
         plP_eop();
-        plP_wait();
         plP_tidy();
         plsc->level = 0;
     }
@@ -2380,7 +2360,7 @@ c_plsfnam( PLCHAR_VECTOR fnam )
 void
 c_plspause( PLINT p )
 {
-    plsc->nopause = !p;
+
 }
 
 // Set the floating point precision (in number of places) in numeric labels.

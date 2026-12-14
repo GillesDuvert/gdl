@@ -52,8 +52,6 @@ GDLWXStream::GDLWXStream( int width, int height)
   pls->use_unicode=doFont;
   //pass streamDC
   plstream::cmd(PLESC_DEVINIT, (void*)streamDC );
-   // no pause on win destruction
-    plstream::spause( false);
 
     // we want color
     plstream::scolor( 1);
