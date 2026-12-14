@@ -22,7 +22,7 @@
 #include <fstream>
 #include <limits>
 #include <thread>         // std::this_thread::sleep_for
-#include <chrono>         // std::chrono::seconds
+#include <chrono>
 #include "gdleventhandler.hpp" //for gdlwait_responsive
 #include "dinterpreter.hpp"
 #include "basic_pro_jmg.hpp"
@@ -1077,14 +1077,14 @@ early_return:
       auto const wait_time = std::chrono::milliseconds(dur);
       auto const start_time = std::chrono::steady_clock::now();
       auto next_time = start_time + wait_time; // regularly updated time point
-      GDLEventHandler(); //finish event business
+//      GDLEventHandler(); //finish event business
       std::this_thread::sleep_until(next_time);
     } else {
       SizeT dur = 1000000 * waittime;
       auto const wait_time = std::chrono::microseconds(dur);
       auto const start_time = std::chrono::steady_clock::now();
       auto next_time = start_time + wait_time; // regularly updated time point
-      GDLEventHandler(); //finish event business
+//      GDLEventHandler(); //finish event business
       std::this_thread::sleep_until(next_time);
     }
   }

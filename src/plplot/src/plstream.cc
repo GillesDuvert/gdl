@@ -920,15 +920,6 @@ void plstream::spal1( const char *filename, bool interpolate )
     plspal1( filename, (PLBOOL) interpolate );
 }
 
-// Set the pause (on end-of-page) status
-
-void plstream::spause( bool pause )
-{
-    set_stream();
-
-    plspause( (PLBOOL) pause );
-}
-
 // Set stream number.
 
 void plstream::sstrm( PLINT strm )
