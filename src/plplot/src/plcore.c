@@ -412,9 +412,10 @@ plP_fill( short *x, short *y, PLINT npts )
 // software fills on orientation swaps.
 //
 
-    if ( plsc->patt > 0 && !plsc->doPatternedFills )
-        plfill_soft( x, y, npts );
-
+    if ( plsc->patt > 0 && !plsc->doPatternedFills ) {
+  	    printf("plP_fill() : device should manage patterned fills now, please report!");
+	    return;
+	}
     else
     {
         if ( plsc->difilt )

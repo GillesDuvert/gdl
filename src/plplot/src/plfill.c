@@ -22,7 +22,8 @@
 //
 
 #include "plplotP.h"
-
+// given a Path, produces a byte mask array where "drawable" pixels will be non-zero.
+// used in drivers/devices where a native path-filling is not present (xwin, mem)
 unsigned char* pathFillMask(PLStream *pls, PLINT M, PLINT N, PLINT *pm, PLINT *pn, PLINT *xoff, PLINT *yoff) {
 	// compute scaling
 	float phyxmax=pls->phyxma;
@@ -131,25 +132,8 @@ enum PL_CrossedStatus
     PL_PARALLEL      = 0x40
 };
 
-struct point
-{
-    PLINT x, y;
-};
-static PLINT bufferleng, buffersize, *buffer;
 
 // Static function prototypes
-
-static int
-compar( const void *, const void * );
-
-static void
-addcoord( PLINT, PLINT );
-
-static void
-tran( PLINT *, PLINT *, PLFLT, PLFLT );
-
-static void
-buildlist( PLINT, PLINT, PLINT, PLINT, PLINT, PLINT, PLINT );
 
 static int
 notpointinpolygon( PLINT n, PLINT_VECTOR x, PLINT_VECTOR y, PLINT xp, PLINT yp );
@@ -162,63 +146,6 @@ notcrossed( PLINT *xintersect, PLINT *yintersect,
             PLINT xA1, PLINT yA1, PLINT xA2, PLINT yA2,
             PLINT xB1, PLINT yB1, PLINT xB2, PLINT yB2 );
 
-void c_plfill_one( PLINT n, PLFLT_VECTOR x, PLFLT_VECTOR y, void (func)( short *, short *, PLINT ) )
-{
-    PLINT _xpoly[PL_MAXPOLY], _ypoly[PL_MAXPOLY];
-    PLINT *xpoly, *ypoly;
-    PLINT i, npts;
-    PLFLT xt, yt;
-
-    if ( plsc->level < 3 )
-    {
-        plabort( "plfill: Please set up window first" );
-        return;
-    }
-    if ( n < 3 )
-    {
-        plabort( "plfill: Not enough points in object" );
-        return;
-    }
-    npts = n;
-    if ( n > PL_MAXPOLY - 1 )
-    {
-        xpoly = (PLINT *) malloc( (size_t) ( n + 1 ) * sizeof ( PLINT ) );
-        ypoly = (PLINT *) malloc( (size_t) ( n + 1 ) * sizeof ( PLINT ) );
-
-        if ( ( xpoly == NULL ) || ( ypoly == NULL ) )
-        {
-            plexit( "plfill: Insufficient memory for large polygon" );
-        }
-    }
-    else
-    {
-        xpoly = _xpoly;
-        ypoly = _ypoly;
-    }
-
-    for ( i = 0; i < n; i++ )
-    {
-        TRANSFORM( x[i], y[i], &xt, &yt );
-        xpoly[i] = plP_wcpcx( xt );
-        ypoly[i] = plP_wcpcy( yt );
-    }
-
-    if ( xpoly[0] != xpoly[n - 1] || ypoly[0] != ypoly[n - 1] )
-    {
-        n++;
-        xpoly[n - 1] = xpoly[0];
-        ypoly[n - 1] = ypoly[0];
-    }
-
-    plP_plfclp( xpoly, ypoly, n, plsc->clpxmi, plsc->clpxma,
-        plsc->clpymi, plsc->clpyma, func);
-
-    if ( npts > PL_MAXPOLY - 1 )
-    {
-        free( xpoly );
-        free( ypoly );
-    }
-}
 
 //--------------------------------------------------------------------------
 // void plfill()
@@ -247,9 +174,7 @@ c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem
 
 	if (plsc->patt > 0 && ! plsc->doPatternedFills) {
 		printf("c_plfill_multi() : device should manage patterned fills now, please report!");
-		for (int i = 0; i < npoly; ++i) {
-			c_plfill_one(nelem[i], x[i], y[i], plP_fill);
-		}
+		return;
 	} else { //unleash full EOFILL power
 		// make 'path-compatible' list of coordinates
 		PLINT** xpoly = (PLINT**) malloc(npoly * sizeof (PLINT*));
@@ -312,237 +237,9 @@ next:		free(xint);
 
 
 //--------------------------------------------------------------------------
-// void plfill_soft()
+// void plP_clippolygon()
 //
-// Pattern fills in software the polygon bounded by the input points.
-//--------------------------------------------------------------------------
-
-void
-plfill_soft( short *x, short *y, PLINT n )
-{
-    PLINT  i, j;
-    PLINT  xp1, yp1, xp2, yp2, xp3, yp3;
-    PLINT  k, dinc;
-    PLFLT  ci, si;
-    PLINT  plbuf_write;
-    double temp;
-
-    buffersize = 2 * BINC;
-    buffer     = (PLINT *) malloc( (size_t) buffersize * sizeof ( PLINT ) );
-    if ( !buffer )
-    {
-        plabort( "plfill: Out of memory" );
-        return;
-    }
-
-    //do not write the hatching lines to the buffer as we have already
-    //written the fill to the buffer
-
-// Loop over sets of lines in pattern
-
-    for ( k = 0; k < plsc->nps; k++ )
-    {
-        bufferleng = 0;
-
-        temp = DTOR * plsc->inclin[k] * 0.1;
-        si   = sin( temp ) * plsc->ypmm;
-        ci   = cos( temp ) * plsc->xpmm;
-
-        // normalize: 1 = si*si + ci*ci
-
-        temp = sqrt( (double) ( si * si + ci * ci ) );
-        si  /= temp;
-        ci  /= temp;
-
-        dinc = (PLINT) ( plsc->delta[k] * SSQR( plsc->ypmm * ABS( ci ),
-                             plsc->xpmm * ABS( si ) ) / 1000. );
-
-        if ( dinc < 0 )
-            dinc = -dinc;
-        if ( dinc == 0 )
-            dinc = 1;
-
-        xp1 = x[n - 2];
-        yp1 = y[n - 2];
-        tran( &xp1, &yp1, (PLFLT) ci, (PLFLT) si );
-
-        xp2 = x[n - 1];
-        yp2 = y[n - 1];
-        tran( &xp2, &yp2, (PLFLT) ci, (PLFLT) si );
-
-// Loop over points in polygon
-
-        for ( i = 0; i < n; i++ )
-        {
-            xp3 = x[i];
-            yp3 = y[i];
-            tran( &xp3, &yp3, (PLFLT) ci, (PLFLT) si );
-            buildlist( xp1, yp1, xp2, yp2, xp3, yp3, dinc );
-            xp1 = xp2;
-            yp1 = yp2;
-            xp2 = xp3;
-            yp2 = yp3;
-        }
-
-// Sort list by y then x
-
-        qsort( (void *) buffer, (size_t) bufferleng / 2,
-            (size_t) sizeof ( struct point ), compar );
-
-// OK, now do the hatching
-
-        i = 0;
-
-        while ( i < bufferleng )
-        {
-            xp1 = buffer[i];
-            yp1 = buffer[i + 1];
-            i  += 2;
-            xp2 = xp1;
-            yp2 = yp1;
-            tran( &xp1, &yp1, (PLFLT) ci, (PLFLT) ( -si ) );
-            plP_movphy( xp1, yp1 );
-            xp1 = buffer[i];
-            yp1 = buffer[i + 1];
-            i  += 2;
-            if ( yp2 != yp1 )
-            {
-                fprintf( stderr, "plfill: oh oh we are lost\n" );
-                for ( j = 0; j < bufferleng; j += 2 )
-                {
-                    fprintf( stderr, "plfill: %d %d\n",
-                        (int) buffer[j], (int) buffer[j + 1] );
-                }
-                continue;       // Uh oh we're lost
-            }
-            tran( &xp1, &yp1, (PLFLT) ci, (PLFLT) ( -si ) );
-            plP_draphy( xp1, yp1 );
-        }
-    }
-    //reinstate the buffer writing parameter and free memory
-    free( (void *) buffer );
-}
-
-//--------------------------------------------------------------------------
-// Utility functions
-//--------------------------------------------------------------------------
-
-void
-tran( PLINT *a, PLINT *b, PLFLT c, PLFLT d )
-{
-    PLINT ta, tb;
-
-    ta = *a;
-    tb = *b;
-
-    *a = (PLINT) floor( (double) ( ta * c + tb * d + 0.5 ) );
-    *b = (PLINT) floor( (double) ( tb * c - ta * d + 0.5 ) );
-}
-
-void
-buildlist( PLINT xp1, PLINT yp1, PLINT xp2, PLINT yp2, PLINT PL_UNUSED( xp3 ), PLINT yp3,
-           PLINT dinc )
-{
-    PLINT min_y, max_y;
-    PLINT dx, dy, cstep, nstep, ploty, plotx;
-
-    dx = xp2 - xp1;
-    dy = yp2 - yp1;
-
-    if ( dy == 0 )
-    {
-        if ( yp2 > yp3 && ( ( yp2 % dinc ) == 0 ) )
-            addcoord( xp2, yp2 );
-        return;
-    }
-
-    if ( dy > 0 )
-    {
-        cstep = 1;
-        min_y = yp1;
-        max_y = yp2;
-    }
-    else
-    {
-        cstep = -1;
-        min_y = yp2;
-        max_y = yp1;
-    }
-
-    nstep = ( yp3 > yp2 ? 1 : -1 );
-    if ( yp3 == yp2 )
-        nstep = 0;
-
-    // Build coordinate list
-
-    ploty = ( min_y / dinc ) * dinc;
-    if ( ploty < min_y )
-        ploty += dinc;
-
-    for (; ploty <= max_y; ploty += dinc )
-    {
-        if ( ploty == yp1 )
-            continue;
-        if ( ploty == yp2 )
-        {
-            if ( cstep == -nstep )
-                continue;
-            if ( yp2 == yp3 && yp1 > yp2 )
-                continue;
-        }
-        plotx = xp1 + (PLINT) floor( ( (double) ( ploty - yp1 ) * dx ) / dy + 0.5 );
-        addcoord( plotx, ploty );
-    }
-}
-
-void
-addcoord( PLINT xp1, PLINT yp1 )
-{
-    PLINT *temp;
-
-    if ( bufferleng + 2 > buffersize )
-    {
-        buffersize += 2 * BINC;
-        temp        = (PLINT *) realloc( (void *) buffer,
-            (size_t) buffersize * sizeof ( PLINT ) );
-        if ( !temp )
-        {
-            free( (void *) buffer );
-            plexit( "plfill: Out of memory!" );
-        }
-        buffer = temp;
-    }
-
-    buffer[bufferleng++] = xp1;
-    buffer[bufferleng++] = yp1;
-}
-
-int
-compar( const void *pnum1, const void *pnum2 )
-{
-    const struct point *pnt1, *pnt2;
-
-    pnt1 = (const struct point *) pnum1;
-    pnt2 = (const struct point *) pnum2;
-
-    if ( pnt1->y < pnt2->y )
-        return -1;
-    else if ( pnt1->y > pnt2->y )
-        return 1;
-
-    // Only reach here if y coords are equal, so sort by x
-
-    if ( pnt1->x < pnt2->x )
-        return -1;
-    else if ( pnt1->x > pnt2->x )
-        return 1;
-
-    return 0;
-}
-//--------------------------------------------------------------------------
-// void plP_plfclp()
-//
-// Fills a polygon within the clip limits.
+// returns a polygon clipped within the clip limits.
 //--------------------------------------------------------------------------
 
 void
@@ -1035,6 +732,7 @@ plP_clippolygon( PLINT *x, PLINT *y, PLINT npts,
     if ( iclp >= 3 ) *ncpts=iclp;
 	    return;
 }
+
 //--------------------------------------------------------------------------
 // void plP_plfclp()
 //
