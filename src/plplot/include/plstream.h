@@ -94,9 +94,6 @@ public:
     void box( const char *xopt, PLFLT xtick, PLINT nxsub,
               const char *yopt, PLFLT ytick, PLINT nysub );
 
-// Clear the current subpage.
-
-    void clear( void );
 
 // Set color, map 0.  Argument is integer between 0 and 15.
 

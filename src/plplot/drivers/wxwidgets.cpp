@@ -255,7 +255,6 @@ wxPLDevBase* common_init( PLStream *pls) {
   pls->dev_fill0 = 1; // Can handle solid fills
   pls->dev_fill1 = 0; // Can't handle pattern fills
   pls->dev_dash = 0;
-  pls->dev_clear = 1; // driver supports clear
 
   // initialize frame size and position
   if (pls->xlength <= 0 || pls->ylength <= 0)
@@ -583,11 +582,6 @@ void plD_esc_wxwidgets( PLStream *pls, PLINT op, void *ptr )
         wx_set_size( pls, size->GetWidth(), size->GetHeight() );
     }
     break;
-
-    case PLESC_CLEAR:
-        dev->ClearBackground( pls->cmap0[0].r, pls->cmap0[0].g, pls->cmap0[0].b,
-            pls->sppxmi, pls->sppymi, pls->sppxma, pls->sppyma );
-        break;
 
     case PLESC_FLUSH:        // forced update of the window
         break;

@@ -279,34 +279,12 @@ typedef PLINT ( *PLDEFINED_callback )( PLFLT x, PLFLT y );
 #define PLESC_DI                        10 // handle DI command
 #define PLESC_FLUSH                     11 // flush output
 #define PLESC_EH                        12 // handle Window events
-#define PLESC_GETC                      13 // get cursor position
 #define PLESC_SWIN                      14 // set window parameters
 #define PLESC_DOUBLEBUFFERING           15 // configure double buffering
 #define PLESC_GRAPHIC_FUNCTION          16 // set graphics function
 #define PLESC_SET_COMPRESSION           17 // AFR: set compression
-#define PLESC_CLEAR                     18 // RL: clear graphics region
-#define PLESC_DASH                      19 // RL: draw dashed line
-#define PLESC_HAS_TEXT                  20 // driver draws text
-//#define PLESC_IMAGE                     21 // handle image
-#define PLESC_IMAGEOPS                  22 // plimage related operations
-#define PLESC_PL2DEVCOL                 23 // convert PLColor to device color
-#define PLESC_DEV2PLCOL                 24 // convert device color to PLColor
-#define PLESC_SETBGFG                   25 // set BG, FG colors
 #define PLESC_DEVINIT                   26 // alternate device initialization
 #define PLESC_GETBACKEND                27 // get used backend of (wxWidgets) driver - no longer used
-#define PLESC_BEGIN_TEXT                28 // get ready to draw a line of text
-#define PLESC_TEXT_CHAR                 29 // render a character of text
-#define PLESC_CONTROL_CHAR              30 // handle a text control character (super/subscript, etc.)
-#define PLESC_END_TEXT                  31 // finish a drawing a line of text
-#define PLESC_START_RASTERIZE           32 // start rasterized rendering
-#define PLESC_END_RASTERIZE             33 // end rasterized rendering
-#define PLESC_ARC                       34 // render an arc
-#define PLESC_MODESET                   36 // set drawing mode
-#define PLESC_MODEGET                   37 // get drawing mode
-#define PLESC_FIXASPECT                 38 // set or unset fixing the aspect ratio of the plot
-#define PLESC_IMPORT_BUFFER             39 // set the contents of the buffer to a specified byte string
-#define PLESC_APPEND_BUFFER             40 // append the given byte string to the buffer
-#define PLESC_FLUSH_REMAINING_BUFFER    41 // flush the remaining buffer e.g. after new data was appended
 #define PLESC_FILL_PATH                 42 // fill multiple polygon
 
 // image operations
@@ -664,7 +642,6 @@ typedef struct
 #define    plbop                    c_plbop
 #define    plbox                    c_plbox
 #define    plcalc_world             c_plcalc_world
-#define    plclear                  c_plclear
 #define    plcol0                   c_plcol0
 #define    plcol1                   c_plcol1
 #define    plcont                   c_plcont

@@ -170,7 +170,6 @@ typedef struct {
 // dev_flush	PLINT	Set if driver wants to handle flushes itself
 // dev_swin	PLINT	Set if driver wants to handle 'set window' commands
 // dev_fastimg  PLINT   Set if driver has fast image drawing capabilities
-// dev_xor      PLINT   Set if driver supports xor mode.
 // dev_clear    PLINT   Set if driver support clear.
 // termin	PLINT	Set for interactive devices
 // graphx	PLINT	Set if currently in graphics mode
@@ -523,7 +522,6 @@ typedef struct
     PLINT   family, member, finc, fflen, bytemax, famadv;
     PLINT   dev_fill0, dev_fill1, dev_dash, dev_di, dev_flush, dev_swin;
 	PLINT   dev_zbuffering; //has a zbuffer
-    PLINT   dev_alt_unicode, dev_xor, dev_clear, dev_fastimg, dev_arc;
 
     char    DevName[80];
     FILE    *OutFile;

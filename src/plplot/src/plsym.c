@@ -492,13 +492,9 @@ plstr(PLCHAR_VECTOR string, PLINT length_only, PLINT base, PLFLT just, PLFLT * c
 					int nvecs = stbtt_GetGlyphShape(ttfVectors[ifont], glyph, &vertices);
 					if (nvecs > 0) {
 						yorg += linespacing/4; //TT Fonts need to be displaced this amount to stay on reference line
-						if (plsc->dev_alt_unicode) {
-							plttf2(vertices, charDescent[ifont], nvecs, xform, refx, refy, scale *= charHeightCorr[ifont],
-									plsc->xpmm, plsc->ypmm, &xorg, &yorg, width, ttfVectors[ifont]->userdata);
-						} else {
-							plttf(vertices, charDescent[ifont], nvecs, xform, refx, refy, scale * charHeightCorr[ifont],
+
+						plttf(vertices, charDescent[ifont], nvecs, xform, refx, refy, scale * charHeightCorr[ifont],
 									plsc->xpmm, plsc->ypmm, &xorg, &yorg, width);
-						}
 						yorg -= linespacing/4; // reset reference line
 					}
 					stbtt_FreeShape(ttfVectors[ifont], vertices);
@@ -734,6 +730,7 @@ plttf( stbtt_vertex *vects, int descent, int len, PLFLT  * const xform,
 	free(pathy);
     *p_xorg = *p_xorg + width * scale;
 }
+/*
 //--------------------------------------------------------------------------
 // plttf2()
 //
@@ -744,6 +741,7 @@ static void
 plttf2(stbtt_vertex *vects, int descent, int len, PLFLT * const xform,
 		PLINT refx, PLINT refy, PLFLT scale, PLFLT xpmm, PLFLT ypmm,
 		PLFLT *p_xorg, PLFLT *p_yorg, PLFLT width, void* userdata) {
+	printf("plttf2 obsoleted");
 	PLINT cx,cy;
 	float x,y;
 	if (len == 0) return;
@@ -779,6 +777,7 @@ plttf2(stbtt_vertex *vects, int descent, int len, PLFLT * const xform,
 	}
 	*p_xorg = *p_xorg + width * scale;
 }
+*/
 
 //--------------------------------------------------------------------------
 // plSTBTTFill_short()

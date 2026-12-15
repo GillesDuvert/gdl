@@ -158,15 +158,6 @@ void plstream::box( const char *xopt, PLFLT xtick, PLINT nxsub,
 }
 
 
-// Clear the current subpage.
-
-void plstream::clear()
-{
-    set_stream();
-
-    plclear();
-}
-
 // Set color, map 0.  Argument is integer between 0 and 15.
 
 void plstream::col0( PLINT icol0 )

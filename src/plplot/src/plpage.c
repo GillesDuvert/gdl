@@ -63,37 +63,6 @@ c_pladv( PLINT page )
 }
 
 //--------------------------------------------------------------------------
-//! Clear current subpage.  Subpages can be set with pladv before
-//! calling plclear. Not all drivers support this.
-//
-void
-c_plclear( void )
-{
-    if ( plsc->level < 1 )
-    {
-        plabort( "plclear: Please call plinit first" );
-        return;
-    }
-
-    if ( plsc->dev_clear )
-        plP_esc( PLESC_CLEAR, NULL );
-    else   // driver does not support clear, fill using background color
-
-    {
-        short x[5], y[5];
-        int   ocolor = plsc->icol0;
-
-        x[0] = x[3] = x[4] = (short) plsc->sppxmi;
-        x[1] = x[2] = (short) plsc->sppxma;
-        y[0] = y[1] = y[4] = (short) plsc->sppymi;
-        y[2] = y[3] = (short) plsc->sppyma;
-        plcol0( 0 );
-        plP_fill( x, y, 5 );
-        plcol0( ocolor );
-    }
-}
-
-//--------------------------------------------------------------------------
 //! End current page.
 //!
 void
@@ -227,20 +196,6 @@ c_plgspa( PLFLT *xmin, PLFLT *xmax, PLFLT *ymin, PLFLT *ymax )
     *ymax = plP_dcmmy( plsc->spdyma );
 }
 
-//--------------------------------------------------------------------------
-//! Wait for graphics input event and translate to world coordinates.
-//!
-//! @author Paul Casteels.
-//! @param plg Pointer to PLGraphicsIn
-//! @return 0 if no translation to world coordinates is possible.
-//! @see PLGraphicsIn
-//!
-PLINT
-plGetCursor( PLGraphicsIn *plg )
-{
-    plP_esc( PLESC_GETC, plg );
-    return plTranslateCursor( plg );
-}
 
 //--------------------------------------------------------------------------
 //! Translates cursor position from relative device coordinates to world

@@ -163,26 +163,8 @@ static void  MasterEH( PLStream *pls, XEvent *event );
 static void  ClientEH( PLStream *pls, XEvent *event );
 static void  ExposeEH( PLStream *pls, XEvent *event );
 static void  ResizeEH( PLStream *pls, XEvent *event );
-static void  MotionEH( PLStream *pls, XEvent *event );
 static void  EnterEH( PLStream *pls, XEvent *event );
 static void  LeaveEH( PLStream *pls, XEvent *event );
-static void  KeyEH( PLStream *pls, XEvent *event );
-static void  ButtonEH( PLStream *pls, XEvent *event );
-static void  LookupXKeyEvent( PLStream *pls, XEvent *event );
-static void  LookupXButtonEvent( PLStream *pls, XEvent *event );
-
-static void  ProcessKey( PLStream *pls );
-static void  LocateKey( PLStream *pls );
-static void  ProcessButton( PLStream *pls );
-static void  LocateButton( PLStream *pls );
-static void  Locate( PLStream *pls );
-
-// Routines for manipulating graphic crosshairs
-
-static void  CreateXhairs( PLStream *pls );
-static void  DestroyXhairs( PLStream *pls );
-static void  DrawXhairs( PLStream *pls, int x0, int y0 );
-static void  UpdateXhairs( PLStream *pls );
 
 // Escape function commands
 
@@ -190,7 +172,6 @@ static void  ExposeCmd( PLStream *pls, PLDisplay *ptr );
 static void  RedrawCmd( PLStream *pls );
 static void  ResizeCmd( PLStream *pls, PLDisplay *ptr );
 static void  ConfigBufferingCmd( PLStream *pls, PLBufferingCB *ptr );
-static void  GetCursorCmd( PLStream *pls, PLGraphicsIn *ptr );
 static void  FillPolygonCmd( PLStream *pls );
 static void  FillPathCmd( PLStream *pls );
 static void  XorMod( PLStream *pls, PLINT *mod );
@@ -265,9 +246,6 @@ plD_init_xw( PLStream *pls )
     pls->dev_flush   = 1;       // Handle our own flushes
     pls->dev_fill0   = 1;       // Handle solid fills
     pls->dev_fill1   = 0;       // Can't handle pattern fills
-    pls->dev_fastimg = 1;       // is a fast image device
-    pls->dev_xor     = 1;       // device support xor mode
-    pls->dev_alt_unicode  = 0;      //do not use alternate filling for unicode fonts
 	pls->doPatternedFills = 1;
 #ifndef PL_USE_PTHREADS_XWIN
     usepthreads = 0;
@@ -797,9 +775,6 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
         XFlush( xwd->display );
         break;
     }
-    case PLESC_GETC:
-        GetCursorCmd( pls, (PLGraphicsIn *) ptr );
-        break;
 
     case PLESC_RESIZE:
         ResizeCmd( pls, (PLDisplay *) ptr );
@@ -819,6 +794,7 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
         break;
 */
 
+/*
     case PLESC_IMAGEOPS:
         imageops( pls, (PLINT *) ptr );
         break;
@@ -830,10 +806,13 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
     case PLESC_DEV2PLCOL:
         PLColor_from_XColor( &pls->tmpcolor, (XColor *) ptr );
         break;
+*/
 
+/*
     case PLESC_SETBGFG:
         SetBGFG( pls );
         break;
+*/
 
     case PLESC_DEVINIT:
         OpenXwin( pls );
@@ -852,42 +831,6 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
     if ( usepthreads )
         pthread_mutex_unlock( &events_mutex );
 #endif
-}
-
-//--------------------------------------------------------------------------
-// GetCursorCmd()
-//
-// Waits for a graphics input event and returns coordinates.
-//--------------------------------------------------------------------------
-
-static void
-GetCursorCmd( PLStream *pls, PLGraphicsIn *ptr )
-{
-    XwDev        *dev = (XwDev *) pls->dev;
-    XwDisplay    *xwd = (XwDisplay *) dev->xwd;
-    XEvent       event;
-    PLGraphicsIn *gin = &( dev->gin );
-
-// Initialize
-
-    plGinInit( gin );
-    dev->locate_mode = LOCATE_INVOKED_VIA_API;
-    CreateXhairs( pls );
-
-// Run event loop until a point is selected
-
-    while ( gin->pX < 0 && dev->locate_mode )
-    {
-        // XWindowEvent( xwd->display, dev->window, dev->event_mask, &event );
-        XNextEvent( xwd->display, &event );
-        MasterEH( pls, &event );
-    }
-    *ptr = *gin;
-    if ( dev->locate_mode )
-    {
-        dev->locate_mode = 0;
-        DestroyXhairs( pls );
-    }
 }
 
 //--------------------------------------------------------------------------
@@ -1114,7 +1057,6 @@ static void FillRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, X
 	}
 }
 static void PatternFillRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, XImage *ximg,XImage *pat){
-  printf( "%s\n", __FUNCTION__ );
   int w=pat->width;
 	int h=pat->height;
 	for (int j=0; j<ny; ++j) {
@@ -1776,13 +1718,6 @@ MasterEH( PLStream *pls, XEvent *event )
 
     switch ( event->type )
     {
-    case KeyPress:
-        KeyEH( pls, event );
-        break;
-
-    case ButtonPress:
-        ButtonEH( pls, event );
-        break;
 
     case Expose:
         ExposeEH( pls, event );
@@ -1790,12 +1725,6 @@ MasterEH( PLStream *pls, XEvent *event )
 
     case ConfigureNotify:
         ResizeEH( pls, event );
-        break;
-
-    case MotionNotify:
-        if ( event->xmotion.state )
-            ButtonEH( pls, event ); // drag
-        MotionEH( pls, event );
         break;
 
     case EnterNotify:
@@ -1834,441 +1763,6 @@ ClientEH( PLStream *pls, XEvent *event )
 
 
 //--------------------------------------------------------------------------
-// KeyEH()
-//
-// Event handler routine for keyboard events.
-//--------------------------------------------------------------------------
-
-static void
-KeyEH( PLStream *pls, XEvent *event )
-{
-    XwDev *dev = (XwDev *) pls->dev;
-
-    dbug_enter( "KeyEH" );
-
-    LookupXKeyEvent( pls, event );
-    if ( dev->locate_mode )
-        LocateKey( pls );
-    else
-        ProcessKey( pls );
-}
-
-//--------------------------------------------------------------------------
-// ButtonEH()
-//
-// Event handler routine for ButtonPress events.
-//--------------------------------------------------------------------------
-
-static void
-ButtonEH( PLStream *pls, XEvent *event )
-{
-    XwDev *dev = (XwDev *) pls->dev;
-
-    dbug_enter( "ButtonEH" );
-
-    LookupXButtonEvent( pls, event );
-    if ( dev->locate_mode )
-        LocateButton( pls );
-    else
-        ProcessButton( pls );
-}
-
-//--------------------------------------------------------------------------
-// LookupXKeyEvent()
-//
-// Fills in the PLGraphicsIn from an XKeyEvent.  The PLGraphicsIn keysym is
-// the same as the X keysym for all cases except for control keys that have
-// ASCII equivalents, i.e.:
-//
-// Name		      X-keysym	ASCII	Ctrl-key
-// ----		      --------	-----	--------
-// XK_BackSpace        0xFF08   0x08      ^H
-// XK_Tab              0xFF09   0x09      ^I
-// XK_Linefeed         0xFF0A   0x0A      ^J
-// XK_Return           0xFF0D   0x0D      ^M
-// XK_Escape           0xFF1B   0x1B      ^[
-// XK_Delete           0xFFFF   0xFF     (none)
-//
-// The ASCII representation of these characters is used for the PLGraphicsIn
-// keysym to simplify code logic.  It turns out that the X keysyms are
-// identical to the ASCII values with the upper 8 bits set.
-//--------------------------------------------------------------------------
-
-static void
-LookupXKeyEvent( PLStream *pls, XEvent *event )
-{
-    XwDev          *dev      = (XwDev *) pls->dev;
-    PLGraphicsIn   *gin      = &( dev->gin );
-    XKeyEvent      *keyEvent = (XKeyEvent *) event;
-    KeySym         keysym;
-    int            nchars, ncmax = PL_MAXKEY - 1;
-    XComposeStatus cs;
-
-    gin->pX = keyEvent->x;
-    gin->pY = keyEvent->y;
-    gin->dX = (PLFLT) keyEvent->x / ( dev->width - 1 );
-    gin->dY = 1.0 - (PLFLT) keyEvent->y / ( dev->height - 1 );
-
-    gin->state = keyEvent->state;
-
-    nchars = XLookupString( keyEvent, gin->string, ncmax, &keysym, &cs );
-    gin->string[nchars] = '\0';
-
-    pldebug( "LookupXKeyEvent",
-        "Keysym %x, translation: %s\n", keysym, gin->string );
-
-    switch ( keysym )
-    {
-    case XK_BackSpace:
-    case XK_Tab:
-    case XK_Linefeed:
-    case XK_Return:
-    case XK_Escape:
-    case XK_Delete:
-        gin->keysym = 0xFF & keysym;
-        break;
-
-    default:
-        gin->keysym = (unsigned int) keysym;
-    }
-}
-
-//--------------------------------------------------------------------------
-// LookupXButtonEvent()
-//
-// Fills in the PLGraphicsIn from an XButtonEvent.
-//--------------------------------------------------------------------------
-
-static void
-LookupXButtonEvent( PLStream *pls, XEvent *event )
-{
-    XwDev        *dev         = (XwDev *) pls->dev;
-    PLGraphicsIn *gin         = &( dev->gin );
-    XButtonEvent *buttonEvent = (XButtonEvent *) event;
-
-    pldebug( "LookupXButtonEvent",
-        "Button: %d, x: %d, y: %d\n",
-        buttonEvent->button, buttonEvent->x, buttonEvent->y );
-
-    gin->pX = buttonEvent->x;
-    gin->pY = buttonEvent->y;
-    gin->dX = (PLFLT) buttonEvent->x / ( dev->width - 1 );
-    gin->dY = 1.0 - (PLFLT) buttonEvent->y / ( dev->height - 1 );
-
-    gin->button = buttonEvent->button;
-    gin->state  = buttonEvent->state;
-    gin->keysym = 0x20;
-}
-
-//--------------------------------------------------------------------------
-// ProcessKey()
-//
-// Process keyboard events other than locate input.
-//--------------------------------------------------------------------------
-
-static void
-ProcessKey( PLStream *pls )
-{
-    XwDev        *dev = (XwDev *) pls->dev;
-    PLGraphicsIn *gin = &( dev->gin );
-
-    dbug_enter( "ProcessKey" );
-
-// Call user keypress event handler.  Since this is called first, the user
-// can disable all internal event handling by setting key.keysym to 0.
-//
-    if ( pls->KeyEH != NULL )
-        ( *pls->KeyEH )( gin, pls->KeyEH_data, &dev->exit_eventloop );
-
-// Handle internal events
-
-    switch ( gin->keysym )
-    {
-    case PLK_Return:
-    case PLK_Linefeed:
-    case PLK_Next:
-        // Advance to next page (i.e. terminate event loop) on a <eol>
-        // Check for both <CR> and <LF> for portability, also a <Page Down>
-        dev->exit_eventloop = TRUE;
-        break;
-
-    case 'Q':
-        // Terminate on a 'Q' (not 'q', since it's too easy to hit by mistake)
-        plexit( "" );
-        break;
-
-    case 'L':
-        // Begin locate mode
-        dev->locate_mode = LOCATE_INVOKED_VIA_DRIVER;
-        CreateXhairs( pls );
-        break;
-    }
-}
-
-//--------------------------------------------------------------------------
-// ProcessButton()
-//
-// Process ButtonPress events other than locate input.
-// On:
-//   Button1: nothing (except when in locate mode, see ButtonLocate)
-//   Button2: nothing
-//   Button3: set page advance flag
-//--------------------------------------------------------------------------
-
-static void
-ProcessButton( PLStream *pls )
-{
-    XwDev        *dev = (XwDev *) pls->dev;
-    PLGraphicsIn *gin = &( dev->gin );
-
-    dbug_enter( "ProcessButton" );
-
-// Call user event handler.  Since this is called first, the user can
-// disable all PLplot internal event handling by setting gin->button to 0.
-//
-    if ( pls->ButtonEH != NULL )
-        ( *pls->ButtonEH )( gin, pls->ButtonEH_data, &dev->exit_eventloop );
-
-// Handle internal events
-
-    switch ( gin->button )
-    {
-    case Button3:
-        dev->exit_eventloop = TRUE;
-        break;
-    }
-}
-
-//--------------------------------------------------------------------------
-// LocateKey()
-//
-// Front-end to locate handler for KeyPress events.
-// Provides for a number of special effects:
-//
-//  <Escape>		Ends locate mode
-//  <Cursor>		Moves cursor one pixel in the specified direction
-//  <Mod-Cursor>	Accelerated cursor movement (5x for each modifier)
-//--------------------------------------------------------------------------
-
-static void
-LocateKey( PLStream *pls )
-{
-    XwDev        *dev = (XwDev *) pls->dev;
-    XwDisplay    *xwd = (XwDisplay *) dev->xwd;
-    PLGraphicsIn *gin = &( dev->gin );
-
-// End locate mode on <Escape>
-
-    if ( gin->keysym == PLK_Escape )
-    {
-        dev->locate_mode = 0;
-        DestroyXhairs( pls );
-        plGinInit( gin );
-    }
-
-// Ignore modifier keys
-
-    else if ( IsModifierKey( gin->keysym ) )
-    {
-        plGinInit( gin );
-    }
-
-// Now handle cursor keys
-
-    else if ( IsCursorKey( gin->keysym ) )
-    {
-        int x1, y1, dx = 0, dy = 0;
-        int xmin = 0, xmax = (int) dev->width - 1, ymin = 0, ymax = (int) dev->height - 1;
-
-        switch ( gin->keysym )
-        {
-        case PLK_Left:
-            dx = -1;
-            break;
-        case PLK_Right:
-            dx = 1;
-            break;
-        case PLK_Up:
-            dy = -1;
-            break;
-        case PLK_Down:
-            dy = 1;
-            break;
-        }
-
-        // Each modifier key added increases the multiplication factor by 5
-
-        // Shift
-
-        if ( gin->state & 0x01 )
-        {
-            dx *= 5;
-            dy *= 5;
-        }
-
-        // Caps Lock
-
-        if ( gin->state & 0x02 )
-        {
-            dx *= 5;
-            dy *= 5;
-        }
-
-        // Control
-
-        if ( gin->state & 0x04 )
-        {
-            dx *= 5;
-            dy *= 5;
-        }
-
-        // Alt
-
-        if ( gin->state & 0x08 )
-        {
-            dx *= 5;
-            dy *= 5;
-        }
-
-        // Bounds checking so that we don't send cursor out of window
-
-        x1 = gin->pX + dx;
-        y1 = gin->pY + dy;
-
-        if ( x1 < xmin )
-            dx = xmin - gin->pX;
-        if ( y1 < ymin )
-            dy = ymin - gin->pY;
-        if ( x1 > xmax )
-            dx = xmax - gin->pX;
-        if ( y1 > ymax )
-            dy = ymax - gin->pY;
-
-        // Engage...
-
-        XWarpPointer( xwd->display, dev->window, None, 0, 0, 0, 0, dx, dy );
-        plGinInit( gin );
-    }
-
-// Call ordinary locate handler
-
-    else
-    {
-        Locate( pls );
-    }
-}
-
-//--------------------------------------------------------------------------
-// LocateButton()
-//
-// Front-end to locate handler for ButtonPress events.
-// Only passes control to Locate() for Button1 presses.
-//--------------------------------------------------------------------------
-
-static void
-LocateButton( PLStream *pls )
-{
-    XwDev        *dev = (XwDev *) pls->dev;
-    PLGraphicsIn *gin = &( dev->gin );
-
-    switch ( gin->button )
-    {
-    case Button1:
-        Locate( pls );
-        break;
-    }
-}
-
-//--------------------------------------------------------------------------
-// Locate()
-//
-// Handles locate mode events.
-//
-// In locate mode: move cursor to desired location and select by pressing a
-// key or by clicking on the mouse (if available).  Typically the world
-// coordinates of the selected point are reported.
-//
-// There are two ways to enter Locate mode -- via the API, or via a driver
-// command.  The API entry point is the call plGetCursor(), which initiates
-// locate mode and does not return until input has been obtained.  The
-// driver entry point is by entering a 'L' while the driver is waiting for
-// events.
-//
-// Locate mode input is reported in one of three ways:
-// 1. Through a returned PLGraphicsIn structure, when user has specified a
-//    locate handler via (*pls->LocateEH).
-// 2. Through a returned PLGraphicsIn structure, when locate mode is invoked
-//    by a plGetCursor() call.
-// 3. Through writes to stdout, when locate mode is invoked by a driver
-//    command and the user has not supplied a locate handler.
-//
-// Hitting <Escape> will at all times end locate mode.  Other keys will
-// typically be interpreted as locator input.  Selecting a point out of
-// bounds will end locate mode unless the user overrides with a supplied
-// Locate handler.
-//--------------------------------------------------------------------------
-
-static void
-Locate( PLStream *pls )
-{
-    XwDev        *dev = (XwDev *) pls->dev;
-    PLGraphicsIn *gin = &( dev->gin );
-
-// Call user locate mode handler if provided
-
-    if ( pls->LocateEH != NULL )
-        ( *pls->LocateEH )( gin, pls->LocateEH_data, &dev->locate_mode );
-
-// Use default procedure
-
-    else
-    {
-        // Try to locate cursor
-
-        if ( plTranslateCursor( gin ) )
-        {
-            // If invoked by the API, we're done
-            // Otherwise send report to stdout
-
-            if ( dev->locate_mode == LOCATE_INVOKED_VIA_DRIVER )
-            {
-                if ( gin->keysym < 0xFF && isprint( gin->keysym ) )
-                    printf( "%f %f %c\n", gin->wX, gin->wY, gin->keysym );
-                else
-                    printf( "%f %f 0x%02x\n", gin->wX, gin->wY, gin->keysym );
-
-            }
-        }
-        else
-        {
-            // Selected point is out of bounds, so end locate mode
-
-            dev->locate_mode = 0;
-            DestroyXhairs( pls );
-        }
-    }
-}
-
-//--------------------------------------------------------------------------
-// MotionEH()
-//
-// Event handler routine for MotionNotify events.
-// If drawing crosshairs, the first and last draws must be done "by hand".
-//--------------------------------------------------------------------------
-
-static void
-MotionEH( PLStream *pls, XEvent *event )
-{
-    XwDev        *dev         = (XwDev *) pls->dev;
-    XMotionEvent *motionEvent = (XMotionEvent *) event;
-
-    if ( dev->drawing_xhairs )
-    {
-        DrawXhairs( pls, motionEvent->x, motionEvent->y );
-    }
-}
-
-//--------------------------------------------------------------------------
 // EnterEH()
 //
 // Event handler routine for EnterNotify events.  Only called if drawing
@@ -2281,8 +1775,6 @@ EnterEH( PLStream *pls, XEvent *event )
     XwDev          *dev           = (XwDev *) pls->dev;
     XCrossingEvent *crossingEvent = (XCrossingEvent *) event;
 
-    DrawXhairs( pls, crossingEvent->x, crossingEvent->y );
-    dev->drawing_xhairs = 1;
 }
 
 //--------------------------------------------------------------------------
@@ -2298,131 +1790,6 @@ LeaveEH( PLStream *pls, XEvent * PL_UNUSED( event ) )
 {
     XwDev *dev = (XwDev *) pls->dev;
 
-    UpdateXhairs( pls );
-    dev->drawing_xhairs = 0;
-}
-
-//--------------------------------------------------------------------------
-// CreateXhairs()
-//
-// Creates graphic crosshairs at current pointer location.
-//--------------------------------------------------------------------------
-
-static void
-CreateXhairs( PLStream *pls )
-{
-    XwDev        *dev = (XwDev *) pls->dev;
-    XwDisplay    *xwd = (XwDisplay *) dev->xwd;
-    Window       root, child;
-    int          root_x, root_y, win_x, win_y;
-    unsigned int mask;
-    XEvent       event;
-
-// Get a crosshair cursor and switch to it.
-
-    if ( !xwd->xhair_cursor )
-        xwd->xhair_cursor = XCreateFontCursor( xwd->display, XC_crosshair );
-
-    XDefineCursor( xwd->display, dev->window, xwd->xhair_cursor );
-
-// Find current pointer location and draw graphic crosshairs if pointer is
-// inside our window
-
-    if ( XQueryPointer( xwd->display, dev->window, &root, &child,
-        &root_x, &root_y, &win_x, &win_y, &mask ) )
-    {
-        if ( win_x >= 0 && win_x < (int) dev->width &&
-             win_y >= 0 && win_y < (int) dev->height )
-        {
-            DrawXhairs( pls, win_x, win_y );
-            dev->drawing_xhairs = 1;
-        }
-    }
-
-// Sync the display and then throw away all pending motion events
-
-    XSync( xwd->display, 0 );
-    while ( XCheckWindowEvent( xwd->display, dev->window,
-        PointerMotionMask, &event ) )
-        ;
-
-// Catch PointerMotion and crossing events so we can update them properly
-
-    dev->event_mask |= PointerMotionMask | EnterWindowMask | LeaveWindowMask;
-    XSelectInput( xwd->display, dev->window, dev->event_mask );
-}
-
-//--------------------------------------------------------------------------
-// DestroyXhairs()
-//
-// Destroys graphic crosshairs.
-//--------------------------------------------------------------------------
-
-static void
-DestroyXhairs( PLStream *pls )
-{
-    XwDev     *dev = (XwDev *) pls->dev;
-    XwDisplay *xwd = (XwDisplay *) dev->xwd;
-
-// Switch back to boring old pointer
-
-    XUndefineCursor( xwd->display, dev->window );
-
-// Don't catch PointerMotion or crossing events any more
-
-    dev->event_mask &=
-        ~PointerMotionMask & ~EnterWindowMask & ~LeaveWindowMask;
-    XSelectInput( xwd->display, dev->window, dev->event_mask );
-
-// This draw removes the last set of graphic crosshairs
-
-    UpdateXhairs( pls );
-    dev->drawing_xhairs = 0;
-}
-
-//--------------------------------------------------------------------------
-// DrawXhairs()
-//
-// Draws graphic crosshairs at (x0, y0).  The first draw erases the old set.
-//--------------------------------------------------------------------------
-
-static void
-DrawXhairs( PLStream *pls, int x0, int y0 )
-{
-    XwDev *dev = (XwDev *) pls->dev;
-
-    int   xmin = 0, xmax = (int) dev->width - 1;
-    int   ymin = 0, ymax = (int) dev->height - 1;
-
-    if ( dev->drawing_xhairs )
-        UpdateXhairs( pls );
-
-    dev->xhair_x[0].x = (short) xmin; dev->xhair_x[0].y = (short) y0;
-    dev->xhair_x[1].x = (short) xmax; dev->xhair_x[1].y = (short) y0;
-
-    dev->xhair_y[0].x = (short) x0; dev->xhair_y[0].y = (short) ymin;
-    dev->xhair_y[1].x = (short) x0; dev->xhair_y[1].y = (short) ymax;
-
-    UpdateXhairs( pls );
-}
-
-//--------------------------------------------------------------------------
-// UpdateXhairs()
-//
-// Updates graphic crosshairs.  If already there, they are erased.
-//--------------------------------------------------------------------------
-
-static void
-UpdateXhairs( PLStream *pls )
-{
-    XwDev     *dev = (XwDev *) pls->dev;
-    XwDisplay *xwd = (XwDisplay *) dev->xwd;
-
-    XDrawLines( xwd->display, dev->window, xwd->gcXor, dev->xhair_x, 2,
-        CoordModeOrigin );
-
-    XDrawLines( xwd->display, dev->window, xwd->gcXor, dev->xhair_y, 2,
-        CoordModeOrigin );
 }
 
 //--------------------------------------------------------------------------
@@ -2455,15 +1822,6 @@ ExposeEH( PLStream *pls, XEvent *event )
 // need to first clear window.  Otherwise it's better to not clear it, for a
 // smoother redraw (unobscured regions appear to stay the same).
 
-    if ( dev->drawing_xhairs )
-    {
-        XClearWindow( xwd->display, dev->window );
-        ExposeCmd( pls, NULL );
-        UpdateXhairs( pls );
-        redrawn = 1;
-    }
-    else
-    {
         pldis.x      = (unsigned int) exposeEvent->x;
         pldis.y      = (unsigned int) exposeEvent->y;
         pldis.width  = (unsigned int) exposeEvent->width;
@@ -2471,7 +1829,6 @@ ExposeEH( PLStream *pls, XEvent *event )
 
         ExposeCmd( pls, &pldis );
         redrawn = !dev->write_to_pixmap;
-    }
 
 // If entire plot was redrawn, remove extraneous events from the queue
 
@@ -2513,10 +1870,6 @@ ResizeEH( PLStream *pls, XEvent *event )
 // Handle resize
 
     ResizeCmd( pls, &pldis );
-    if ( dev->drawing_xhairs )
-    {
-        UpdateXhairs( pls );
-    }
 
 // Remove extraneous Expose and ConfigureNotify events from the event queue
 // Exposes do not need to be handled since we've redrawn the whole plot

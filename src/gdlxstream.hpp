@@ -74,7 +74,7 @@ public:
     SetPageDPMM();
     DefaultCharSize();
     adv(0); //this is for us (counters) //needs DefaultCharSize
-    clear();
+    Clear();
   }
 
   ~GDLXStream()

@@ -97,7 +97,6 @@ typedef struct
     PLGraphicsIn gin;                              // Graphics input structure
 
     int          locate_mode;                      // Set while in locate mode
-    int          drawing_xhairs;                   // Set during xhair draws
     XPoint       xhair_x[2], xhair_y[2];           // Crosshair lines
 
     void ( *MasterEH )( PLStream *, XEvent * );    // Master X event handler

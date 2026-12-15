@@ -122,7 +122,6 @@ plD_init_mem( PLStream *pls )
     pls->color     = 1;         // Is a color device
     pls->dev_fill0 = 1;         // Handle solid fills
     pls->dev_fill1 = 0;         // Use PLplot core fallback for pattern fills
-    pls->dev_alt_unicode  = 0;      // use alternate filling for unicode fonts
 	pls->doPatternedFills = 1;
 }
 
