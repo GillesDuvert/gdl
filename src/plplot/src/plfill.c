@@ -195,8 +195,7 @@ c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem
 				xint[i] = plP_wcpcx( xt );
 				yint[i] = plP_wcpcy( yt );
 			}
-			//need to clip 1 pixel less than plsc->clp*** box otherwise problems with some drivers (x11, mem)
-			plP_clippolygon( xint, yint, nelem[ipoly],plsc->clpxmi+1, plsc->clpxma-1, plsc->clpymi+1, plsc->clpyma-1, xclp, yclp, &ncpts);
+			plP_clippolygon( xint, yint, nelem[ipoly],plsc->clpxmi, plsc->clpxma, plsc->clpymi, plsc->clpyma, xclp, yclp, &ncpts);
 
 			if (ncpts > 2 ) { //protection against invalid polygons after clip
 				pathsize[ipolyOK]=2 * (ncpts+1) -1; //[val, nelem[ipolyOK)-1 x [-1, val] + [-1, val] for closing the path.
