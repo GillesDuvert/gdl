@@ -552,8 +552,7 @@ namespace lib {
     if (e->KeywordSet(TO_NORMALIx)) ocoordinateSystem = NORMAL;
     
     //special treatment of T3D: conversion HERE BELOW
-    static int t3dIx = e->KeywordIx("T3D");
-    bool doT3d = (e->BooleanKeywordSet(t3dIx) || T3Denabled());
+    bool doT3d = T3Denabled(e);
     doT3d = doT3d && e->KeywordSet(TO_DEVICEIx); //T3D ignored if TO is not device;
     doT3d = (doT3d && !e->KeywordSet(NORMALIx)); //and if entries are no DATA-like
     doT3d = (doT3d && !e->KeywordSet(DEVICEIx));

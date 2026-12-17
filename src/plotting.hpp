@@ -252,7 +252,7 @@ namespace lib {
   void gdlStop3DDriverTransform(GDLGStream *a);
   DDouble* gdlGet3DDriverTransform(GDLGStream *a);
   void Matrix3DTransformXYZval(DDouble x, DDouble y, DDouble z, DDouble *xt, DDouble *yt, DDouble *t);
-  bool T3Denabled();
+  bool T3Denabled(EnvT* e);
   void gdlDoRangeExtrema(DDoubleGDL *xVal, DDoubleGDL *yVal, DDouble &min, DDouble &max, DDouble xmin, DDouble xmax, bool doMinMax = false, DDouble minVal = 0, DDouble maxVal = 0);
   void draw_polyline(GDLGStream *a, DDoubleGDL *xVal, DDoubleGDL *yVal, DLong psym = 0, bool append = false, DLongGDL *color = NULL);
   void SelfNormLonLat(DDoubleGDL *lonlat);

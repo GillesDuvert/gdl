@@ -53,8 +53,7 @@ namespace lib {
       if (nPar == 3 && p2 == NULL) e->Throw("Variable is undefined: " + e->GetParString(2));
 
       //T3D
-      static int t3dIx = e->KeywordIx("T3D");
-      doT3d = (e->BooleanKeywordSet(t3dIx) || T3Denabled());
+      doT3d =T3Denabled(e);
       flat3d = doT3d; //by default
 
       //note: Z (VALUE) will be used uniquely if Z is not effectively defined.

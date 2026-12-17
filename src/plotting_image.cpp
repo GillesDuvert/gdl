@@ -40,8 +40,7 @@ namespace lib {
     bool handle_args(EnvT* e) {
 
       //T3D
-      static int t3dIx = e->KeywordIx("T3D");
-      doT3d = (e->BooleanKeywordSet(t3dIx) || T3Denabled());
+      doT3d = T3Denabled(e);
 
       //note: Z (VALUE) will be used uniquely if Z is not effectively defined.
       // Then Z is useful only if (doT3d).

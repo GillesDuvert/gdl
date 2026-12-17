@@ -55,8 +55,7 @@ namespace lib
     bool handle_args (EnvT* e)
 {
       //T3D ?
-      static int t3dIx = e->KeywordIx("T3D");
-      doT3d = (e->BooleanKeywordSet(t3dIx) || T3Denabled());
+      doT3d = T3Denabled(e);
 
       zValue = std::numeric_limits<DDouble>::quiet_NaN(); //NAN = no zValue?
       static int zvIx = e->KeywordIx("ZVALUE");

@@ -2018,12 +2018,15 @@ PLFLT gdlGetBoxNYSize() {
     *yt = x * t[4] + y * t[5] + z * t[6] + t[7];
   }
  
-  bool T3Denabled()
+  bool T3Denabled(EnvT* e)
   {
     DStructGDL* pStruct=SysVar::P();   //MUST NOT BE STATIC, due to .reset 
     static unsigned t3dTag = pStruct->Desc()->TagIndex("T3D");
     DLong ok4t3d=(*static_cast<DLongGDL*>(pStruct->GetTag(t3dTag, 0)))[0];
-    if (ok4t3d==0) return false; else return true;
+    bool t3denabled=(ok4t3d!=0);
+    int t3dIx = e->KeywordIx("T3D");
+    if (e->KeywordPresentAndDefined(t3dIx)) t3denabled=e->KeywordSet(t3dIx);
+    return t3denabled;
   }
 
   void yzaxisExch(DDouble* me) {

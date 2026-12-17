@@ -46,8 +46,7 @@ namespace lib {
     bool handle_args(EnvT* e) {
       //NOTE: ZVALUE is not mentioned in doc, but is just ignored
       //T3D ?
-      static int t3dIx = e->KeywordIx("T3D");
-      doT3d = (e->BooleanKeywordSet(t3dIx) || T3Denabled());
+      doT3d = T3Denabled(e);
 
       xAxis = true, yAxis = false, zAxis = false;
       static int xaxisIx = e->KeywordIx("XAXIS");

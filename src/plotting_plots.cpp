@@ -53,8 +53,7 @@ namespace lib {
       gdlGetPsym(e, psym); //PSYM
       if (psym == 10) e->Throw("PSYM (plotting symbol) out of range"); //not allowed for PLOTS!
       //T3D
-      static int t3dIx = e->KeywordIx("T3D");
-      doT3d = (e->BooleanKeywordSet(t3dIx) || T3Denabled());
+      doT3d = T3Denabled(e);
       flat3d = doT3d; //by default
 
       //note: Z (VALUE) will be used uniquely if Z is not effectively defined.
