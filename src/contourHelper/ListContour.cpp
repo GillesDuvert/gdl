@@ -610,7 +610,7 @@ double CListContour:: EdgeWeight(CLineStrip* pLine, double R)
 	return (double)count/pLine->size();
 }
 
-bool::CListContour::PrintContour(char *fname) 
+bool::CListContour::OutputContour(char *fname) 
 {
 	std::ofstream file(fname);
 	if (!file) 
@@ -642,49 +642,297 @@ bool::CListContour::PrintContour(char *fname)
 	return true;
 	
 }
-//remove intermediary points if colinear up to epsilon
-bool::CListContour::SimplifyContours(double epsilon){
-  int num=0; int rej=0;
-	unsigned int i, index;
-	CLineStrip* pStrip;
-	CLineStripList::iterator pos1;
-	
-	for(i=0;i<GetNPlanes();i++) {
-		for(pos1 = m_vStripLists[i].begin();pos1!=m_vStripLists[i].end();pos1++) 
-		{
-			pStrip = (*pos1);
-		    CLineStrip::iterator pos2 = pStrip->begin(),pos3;
-            double x0=GetXi(*pos2);
-            double y0=GetYi(*pos2);
-            pos2++;
-            double x1=GetXi(*pos2);
-            double y1=GetYi(*pos2);
-            double pente=atan2(y1-y0,x1-x0);
-              num+=2;
-            while (pos2!=pStrip->end()) 
-            {
-                pos3 = pos2; 
-                pos3++; num++;
-                double x=GetXi(*pos3);
-                double y=GetYi(*pos3);
-                double currpente=atan2((y-y0),(x-x0));
-                if (abs(currpente-pente) < epsilon) {rej++; pStrip->erase(pos3);} 
-                else {
-                  x0=x1;x1=x;
-                  y0=y1;y1=y;
-                  pente=atan2((y-y0),(x-x0));
-                }
-                pos2++;
-            }
-            if (pStrip->size()<=1)  delete pStrip;
-		}
-	}
-//    std::cerr<<"rejected: "<<rej<<" of "<<num<<" ( "<<(float)(rej)*100/(float)(num)<<"%)"<<std::endl; 
-	return true;
+
+// remove intermediary points if colinear up to epsilon
+    bool::CListContour::SimplifyContours(double epsilon) {
+  int num = 0;
+  int rej = 0;
+  unsigned int i, index;
+  CLineStrip* pStrip;
+  CLineStripList::iterator pos1;
+
+  for (i = 0; i < GetNPlanes(); i++) {
+    for (pos1 = m_vStripLists[i].begin(); pos1 != m_vStripLists[i].end(); pos1++) {
+      pStrip = (*pos1);
+      CLineStrip::iterator pos2 = pStrip->begin(), pos3;
+      double x0 = GetXi(*pos2);
+      double y0 = GetYi(*pos2);
+      pos2++;
+      double x1 = GetXi(*pos2);
+      double y1 = GetYi(*pos2);
+      double pente = atan2(y1 - y0, x1 - x0);
+      num += 2;
+      while (pos2 != pStrip->end()) {
+        pos3 = pos2;
+        pos3++;
+        num++;
+        double x = GetXi(*pos3);
+        double y = GetYi(*pos3);
+        double currpente = atan2((y - y0), (x - x0));
+        if (abs(currpente - pente) < epsilon) {
+          rej++;
+          x1 = x;
+          y1 = y;
+          pStrip->erase(pos2);
+          pos2=pos3;
+        }
+        else {
+          x0 = x1;
+          x1 = x;
+          y0 = y1;
+          y1 = y;
+          pente = atan2((y - y0), (x - x0));
+        }
+        pos2++;
+      }
+      if (pStrip->size() <= 1) delete pStrip;
+    }
+  }
+//      std::cerr<<"rejected: "<<rej<<" of "<<num<<" ( "<<(float)(rej)*100/(float)(num)<<"%)"<<std::endl; 
+  return true;
 }
+//
+//struct Point {
+//    double x;
+//    double y;
+//};
+//
+//struct Rect {
+//    double xmin;
+//    double ymin;
+//    double xmax;
+//    double ymax;
+//
+//    double width() const { return xmax - xmin; }
+//    double height() const { return ymax - ymin; }
+//    double perimeter() const { return 2.0 * (width() + height()); }
+//};
+//
+//using Contour = std::vector<Point>;
+//
+//double wrapMod(double value, double period) {
+//    double r = std::fmod(value, period);
+//    return (r < 0.0) ? (r + period) : r;
+//}
+//
+//double clampVal(double v, double lo, double hi) {
+//    return std::max(lo, std::min(hi, v));
+//}
+//
+//// Map a point lying on the rectangle boundary to CCW distance s in [0, P).
+//double boundaryParam(const Point& p, const Rect& r, double eps) {
+//    const double w = r.width();
+//    const double h = r.height();
+//    const double P = r.perimeter();
+//
+//    if (std::fabs(p.y - r.ymin) <= eps) {
+//        return clampVal(p.x - r.xmin, 0.0, w);
+//    }
+//    if (std::fabs(p.x - r.xmax) <= eps) {
+//        return w + clampVal(p.y - r.ymin, 0.0, h);
+//    }
+//    if (std::fabs(p.y - r.ymax) <= eps) {
+//        return w + h + clampVal(r.xmax - p.x, 0.0, w);
+//    }
+//    if (std::fabs(p.x - r.xmin) <= eps) {
+//        return wrapMod(2.0 * w + h + clampVal(r.ymax - p.y, 0.0, h), P);
+//    }
+//    throw std::invalid_argument("Contour endpoint does not lie on the rectangle boundary.");
+//}
+//
+//// Append all rectangle corners strictly between sFrom and sTo going CCW.
+//void appendCornersCCW(Contour& out,
+//                      double sFrom,
+//                      double sTo,
+//                      const Rect& r,
+//                      double eps) {
+//    const double w = r.width();
+//    const double h = r.height();
+//    const double P = r.perimeter();
+//    const double span = wrapMod(sTo - sFrom, P);
+//
+//    struct Corner {
+//        double s;
+//        Point pt;
+//    };
+//    const Corner corners[4] = {
+//        {0.0,            {r.xmin, r.ymin}},
+//        {w,              {r.xmax, r.ymin}},
+//        {w + h,          {r.xmax, r.ymax}},
+//        {2.0 * w + h,    {r.xmin, r.ymax}},
+//    };
+//
+//    std::vector<Corner> crossed;
+//    for (const auto& c : corners) {
+//        double offset = wrapMod(sFrom - c.s, P);
+//        if (offset > eps && offset < span - eps) {
+//            crossed.push_back({offset, c.pt});
+//        }
+//    }
+//    std::sort(crossed.begin(), crossed.end(),
+//              [](const Corner& a, const Corner& b) { return a.s < b.s; });
+//
+//    for (const auto& c : crossed) {
+//        out.push_back(c.pt);
+//    }
+//}
+//
+//bool isAlreadyClosed(const Contour& c, double eps) {
+//    if (c.size() < 3) return false;
+//    return std::hypot(c.front().x - c.back().x, c.front().y - c.back().y) <= eps;
+//}
+//
+//// Closes open contours against `rect`. Already-closed loops pass through unchanged.
+//// Flip `originCornerInside` to invert which side of the contours is filled along the border.
+//std::vector<Contour> closeContoursOnRect(const std::vector<Contour>& contours,
+//                                         const Rect& rect,
+//                                         bool originCornerInside = true,
+//                                         double eps = 1e-6) {
+//    std::vector<Contour> result;
+//    std::vector<Contour> open;
+//
+//    for (const auto& c : contours) {
+//        if (c.size() < 2) continue;
+//        if (isAlreadyClosed(c, eps)) {
+//            result.push_back(c);
+//        } else {
+//            open.push_back(c);
+//        }
+//    }
+//    if (open.empty()) return result;
+//
+//    struct EndpointEvent {
+//        double s;
+//        std::size_t contourIdx;
+//        bool isBack;
+//    };
+//
+//    std::vector<EndpointEvent> events;
+//    events.reserve(open.size() * 2);
+//    for (std::size_t i = 0; i < open.size(); ++i) {
+////      std::cerr<<open[i].front().x<<","<<open[i].front().y<<" -- ";
+////      std::cerr<<open[i].back().x<<","<<open[i].back().y<<std::endl;
+//        events.push_back({boundaryParam(open[i].front(), rect, eps), i, false});
+//        events.push_back({boundaryParam(open[i].back(), rect, eps), i, true});
+//    }
+//
+//    std::sort(events.begin(), events.end(),
+//              [](const EndpointEvent& a, const EndpointEvent& b) { return a.s < b.s; });
+//
+//    const std::size_t m = events.size();
+//    // Lookup table from (contourIdx, isBack) -> sorted event index.
+//    std::vector<std::size_t> eventOf(open.size() * 2, 0);
+//    for (std::size_t ev = 0; ev < m; ++ev) {
+//        const auto& e = events[ev];
+//        eventOf[e.contourIdx * 2 + (e.isBack ? 1 : 0)] = ev;
+//    }
+//
+//    // Build symmetric boundary pairing:
+//    // If originCornerInside is true, s = 0 lies inside segment (m - 1, 0).
+//    // Otherwise, s = 0 lies outside and pairs are (0, 1), (2, 3), ...
+//    std::vector<std::size_t> pairOf(m, 0);
+//    const std::size_t shift = originCornerInside ? (m - 1) : 0;
+//    for (std::size_t k = 0; k < m; k += 2) {
+//        std::size_t a = (shift + k) % m;
+//        std::size_t b = (shift + k + 1) % m;
+//        pairOf[a] = b;
+//        pairOf[b] = a;
+//    }
+//
+//    std::vector<bool> visited(open.size(), false);
+//    for (std::size_t startEv = 0; startEv < m; ++startEv) {
+//        if (visited[events[startEv].contourIdx]) continue;
+//
+//        Contour poly;
+//        std::size_t ev = startEv;
+//        while (!visited[events[ev].contourIdx]) {
+//            const auto& enter = events[ev];
+//            visited[enter.contourIdx] = true;
+//
+//            const Contour& src = open[enter.contourIdx];
+//            if (enter.isBack) {
+//                poly.insert(poly.end(), src.rbegin(), src.rend());
+//            } else {
+//                poly.insert(poly.end(), src.begin(), src.end());
+//            }
+//
+//            std::size_t exitEv = eventOf[enter.contourIdx * 2 + (enter.isBack ? 0 : 1)];
+//            std::size_t nextEv = pairOf[exitEv];
+//
+//            // Walk CCW from exitEv to nextEv when nextEv is the forward neighbor;
+//            // otherwise walk CW by collecting corners CCW from nextEv to exitEv in reverse.
+//            if (nextEv == (exitEv + 1) % m) {
+//                appendCornersCCW(poly, events[exitEv].s, events[nextEv].s, rect, eps);
+//            } else {
+//                Contour revCorners;
+//                appendCornersCCW(revCorners, events[nextEv].s, events[exitEv].s, rect, eps);
+//                poly.insert(poly.end(), revCorners.rbegin(), revCorners.rend());
+//            }
+//            ev = nextEv;
+//        }
+//        result.push_back(std::move(poly));
+//    }
+//
+//    return result;
+//}
+//bool::CListContour::PlotClosedContour(const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*)){
+//  unsigned int index;
+//  CLineStrip* pStrip;
+//  CLineStrip::iterator pos2,ref2;
+//  CLineStripList::iterator pos;
+//  if (iPlane < 0 || iPlane > GetNPlanes() - 1) return true; //silently
+////  std::cerr<<m_pLimits[0]<<" "<<m_pLimits[2]<<" "<<m_pLimits[1]<<" "<<m_pLimits[3]<<std::endl;
+//  Rect bounds{m_pLimits[0],m_pLimits[2],m_pLimits[1],m_pLimits[3] };
+//  std::vector<Contour> open;
+//   for (pos = m_vStripLists[iPlane].begin(); pos != m_vStripLists[iPlane].end(); pos++) {
+//    pStrip = (*pos);
+//    std::vector<Point> points;
+//    for (pos2 = pStrip->begin(); pos2 != pStrip->end(); pos2++) {
+//      double x, y;
+//      index = (*pos2);
+//      x = GetXi(index);
+//      y= GetYi(index);
+//      GetWorldXYi(x,y);
+//      Point p={GetXi(index),GetYi(index)};
+//      points.push_back(p);
+//    }
+//    open.push_back(points);
+//  }
+//  auto closed = closeContoursOnRect(open, bounds, /*originCornerInside=*/false);
+//  
+//  int npoly=closed.size();
+//  if (npoly == 0) return true; //silently
+// 
+//  double** x=(double**)malloc(npoly*sizeof(double*));
+//  double** y=(double**)malloc(npoly*sizeof(double*));
+//  int *npoi=(int*)malloc(npoly*sizeof(int*));
+//  
+//  for (std::size_t ipol = 0; ipol < closed.size(); ++ipol) {
+//    npoi[ipol]=closed[ipol].size();
+//    if (npoi[ipol]<2) continue;
+//    x[ipol]=(double*)malloc(npoi[ipol]*sizeof(double*));
+//    y[ipol]=(double*)malloc(npoi[ipol]*sizeof(double*));
+//    int k=0;
+//       for (const auto& p : closed[ipol]) {
+//             x[ipol][k]=p.x;
+//             y[ipol][k]=p.y ;
+//             k++;
+//        }
+//  }
+//  plotfunc(npoly,(const double**)x,(const double**)y,(const int*)npoi);
+//  for (int i=0; i< npoly; ++i) {
+//  free(y[i]);
+//  free(x[i]);
+//  }
+//  free(x);
+//  free(y);
+//  free(npoi);
+//
+//  return true;
+//}
 bool::CListContour::PlotContour(const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*)) {
   unsigned int index;
-  CLineStrip* pStrip, *refStrip;
+  CLineStrip* pStrip;
   CLineStrip::iterator pos2,ref2;
   CLineStripList::iterator pos;
   if (iPlane < 0 || iPlane > GetNPlanes() - 1) return true; //silently
@@ -701,7 +949,6 @@ bool::CListContour::PlotContour(const unsigned int iPlane, void (plotfunc)(int, 
   double** y=(double**)malloc(npoly*sizeof(double*));
   int *npoi=(int*)malloc(npoly*sizeof(int*));
   int ipol=0;
-  refStrip=m_vStripLists[iPlane].front();
   for (pos = m_vStripLists[iPlane].begin(); pos != m_vStripLists[iPlane].end(); pos++) {
     pStrip = (*pos);
     npoi[ipol]=pStrip->size();

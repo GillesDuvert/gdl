@@ -48,9 +48,10 @@ public:
 	// Area given by this function can be positive or negative depending on the winding direction of the contour.
 	double Area(CLineStrip* Line);
 	double EdgeWeight(CLineStrip* pLine, double R);
-	bool   PrintContour(char *fname);
+	bool   OutputContour(char *fname);
 	bool   SimplifyContours(double epsilon);
     virtual bool PlotContour(const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*)) final;
+//    virtual bool PlotClosedContour(const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*)) final;
 
 protected:
 	// Merges pStrip1 with pStrip2 if they have a common end point
