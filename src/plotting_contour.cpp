@@ -23,7 +23,7 @@
 #include "contourHelper/ListContour.cpp"
 #define LABELOFFSET 0.003
 #define LABELSPACING 0.4
-#define OVERSAMPLING 32
+#define OVERSAMPLING 12
 
 static DDouble minmin = std::numeric_limits<PLFLT>::min();
 static DDouble maxmax = std::numeric_limits<PLFLT>::max();
@@ -72,26 +72,10 @@ namespace lib {
   // for filled contours, close contours here on map limits, using a different sampling.
   // Transpose GDL array in the process, as CContour explores a C colmajor array
   double fieldFunctionForFill(double x, double y) {
-  if (x < 0) return -1000.; if (x > M-1) return -1000.;
-  if (y < 0) return -1000.; if (y > N-1) return -1000.;
-  int i=x; if (i>=M-1) i=M-2;
-  int j=y; if (j>=N-1) j=N-2;
-  double A=contourable[N*i+j];
-  double B=contourable[N*(i+1)+j];
-  double C=contourable[N*i+j+1];
-  double D=contourable[N*(i+1)+j+1];
-  double dx = (x - i);
-  double dy = (y - j);
-  double ab = A * (1 - dx) + B * dx;
-  double cd = C * (1 - dx) + D * dx;
-  double ret=ab * (1 - dy) + cd * dy;
-  return ret;
-  }
-  // for line contours
-  // Transpose GDL array in the process, as CContour explores a C colmajor array
-  double fieldFunctionForContour(double x, double y) {
-  int i=x; if (i>=M-1) i=M-2;
-  int j=y; if (j>=N-1) j=N-2;
+  if (x < 0) return -1E12; if (x > M-1) return -1E12;
+  if (y < 0) return -1E12; if (y > N-1) return -1E12;
+  int i=x; 
+  int j=y; 
   double A=contourable[N*i+j];
   double B=contourable[N*(i+1)+j];
   double C=contourable[N*i+j+1];
@@ -104,6 +88,26 @@ namespace lib {
   return ret;
   }
 
+  // for line contours
+  // Transpose GDL array in the process, as CContour explores a C colmajor array
+  double fieldFunctionForContour(double x, double y) {
+    int i = x;
+    if (i >= M - 1) i = M - 2;
+    int j = y;
+    if (j >= N - 1) j = N - 2;
+    double A = contourable[N * i + j];
+    double B = contourable[N * (i + 1) + j];
+    double C = contourable[N * i + j + 1];
+    double D = contourable[N * (i + 1) + j + 1];
+    double dx = (x - i);
+    double dy = (y - j);
+    double ab = A * (1 - dx) + B * dx;
+    double cd = C * (1 - dx) + D * dx;
+    double ret = ab * (1 - dy) + cd * dy;
+//    std::cerr<<x<<","<<y<<": ret="<<ret<<std::endl;
+    return ret;
+  }
+  
   void drawContour(int i, const double **x, const double **y, const int *nelem){
     for (int j=0; j<i; ++j)  plline( nelem[j],  x[j] , y[j] );
 }
@@ -202,9 +206,7 @@ namespace lib {
 
     bool handle_args(EnvT* e) {
       //T3D ?
-      static int t3dIx = e->KeywordIx("T3D");
-      doT3d = (e->BooleanKeywordSet(t3dIx) || T3Denabled()); //should check !P.T is OK 
-
+      doT3d = T3Denabled(e); //should check !P.T is OK 
       zValue = std::numeric_limits<DDouble>::quiet_NaN(); //NAN = no zValue?
       static int zvIx = e->KeywordIx("ZVALUE");
       if (doT3d && e->KeywordPresent(zvIx)) {
@@ -851,7 +853,7 @@ namespace lib {
               for (SizeT i = 0; i < nlevel; ++i) {
                 value = static_cast<PLFLT> (i) / nlevel;
                 actStream->col1(value);
-                contouring.PlotContour(i, CellFillContour);              
+              contouring.PlotContour(i, CellFillContour);
               }
             }
         } else { //no fill = contours . use normal pen procedures.
