@@ -146,6 +146,63 @@ notcrossed( PLINT *xintersect, PLINT *yintersect,
             PLINT xA1, PLINT yA1, PLINT xA2, PLINT yA2,
             PLINT xB1, PLINT yB1, PLINT xB2, PLINT yB2 );
 
+void c_plfill_one( PLINT n, PLFLT_VECTOR x, PLFLT_VECTOR y, void (func)( short *, short *, PLINT ) )
+{
+    PLINT _xpoly[PL_MAXPOLY], _ypoly[PL_MAXPOLY];
+    PLINT *xpoly, *ypoly;
+    PLINT i, npts;
+    PLFLT xt, yt;
+
+    if ( plsc->level < 3 )
+    {
+        plabort( "plfill: Please set up window first" );
+        return;
+    }
+    if ( n < 3 )
+    {
+        plabort( "plfill: Not enough points in object" );
+        return;
+    }
+    npts = n;
+    if ( n > PL_MAXPOLY - 1 )
+    {
+        xpoly = (PLINT *) malloc( (size_t) ( n + 1 ) * sizeof ( PLINT ) );
+        ypoly = (PLINT *) malloc( (size_t) ( n + 1 ) * sizeof ( PLINT ) );
+
+        if ( ( xpoly == NULL ) || ( ypoly == NULL ) )
+        {
+            plexit( "plfill: Insufficient memory for large polygon" );
+        }
+    }
+    else
+    {
+        xpoly = _xpoly;
+        ypoly = _ypoly;
+    }
+
+    for ( i = 0; i < n; i++ )
+    {
+        TRANSFORM( x[i], y[i], &xt, &yt );
+        xpoly[i] = plP_wcpcx( xt );
+        ypoly[i] = plP_wcpcy( yt );
+    }
+
+    if ( xpoly[0] != xpoly[n - 1] || ypoly[0] != ypoly[n - 1] )
+    {
+        n++;
+        xpoly[n - 1] = xpoly[0];
+        ypoly[n - 1] = ypoly[0];
+    }
+
+    plP_plfclp( xpoly, ypoly, n, plsc->clpxmi, plsc->clpxma,
+        plsc->clpymi, plsc->clpyma, func);
+
+    if ( npts > PL_MAXPOLY - 1 )
+    {
+        free( xpoly );
+        free( ypoly );
+    }
+}
 
 //--------------------------------------------------------------------------
 // void plfill()
@@ -162,10 +219,10 @@ void
 c_plfill(PLINT n, PLFLT_VECTOR x, PLFLT_VECTOR y) {
 	PLINT nelem[1];
 	nelem[0]=n;
-	c_plfill_multi(1, &x, &y, nelem);
+	c_plfill_multi(1, &x, &y, nelem, 0);
 }
 void
-c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem) {
+c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem, int isComplex) {
 	PLFLT xt, yt;
 	if (plsc->level < 3) {
 		plabort("plfill: Please set up window first");
@@ -175,6 +232,11 @@ c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem
 	if (plsc->patt > 0 && ! plsc->doPatternedFills) {
 		printf("c_plfill_multi() : device should manage patterned fills now, please report!");
 		return;
+	} 
+	else if (isComplex==0) { //pass as simple polygon, speeds up for X11 and mem, probably also for other drivers
+		for (int ipoly = 0; ipoly < npoly; ++ipoly) {
+			c_plfill_one(nelem[ipoly], x[ipoly], y[ipoly],plP_fill);
+		}
 	} else { //unleash full EOFILL power
 		// make 'path-compatible' list of coordinates
 		PLINT** xpoly = (PLINT**) malloc(npoly * sizeof (PLINT*));
@@ -196,7 +258,6 @@ c_plfill_multi(PLINT npoly, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem
 				yint[i] = plP_wcpcy( yt );
 			}
 			plP_clippolygon( xint, yint, nelem[ipoly],plsc->clpxmi, plsc->clpxma, plsc->clpymi, plsc->clpyma, xclp, yclp, &ncpts);
-
 			if (ncpts > 2 ) { //protection against invalid polygons after clip
 				pathsize[ipolyOK]=2 * (ncpts+1) -1; //[val, nelem[ipolyOK)-1 x [-1, val] + [-1, val] for closing the path.
 				xpoly[ipolyOK]=(PLINT*) malloc(pathsize[ipoly] * sizeof (PLINT));
@@ -752,7 +813,6 @@ plP_plfclp( PLINT *x, PLINT *y, PLINT npts,
             PLINT xmin, PLINT xmax, PLINT ymin, PLINT ymax,
             void ( *draw )( short *, short *, PLINT ) )
 {
-	printf("plP_plfclp() discarded.\n");
     PLINT i, x1, x2, y1, y2;
     int   iclp = 0, iout = 2;
     short _xclp[2 * PL_MAXPOLY + 2], _yclp[2 * PL_MAXPOLY + 2];
