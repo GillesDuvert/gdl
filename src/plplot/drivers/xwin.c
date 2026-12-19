@@ -833,6 +833,7 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
 #endif
 }
 
+static void HatchWithRegion(PLStream *pls, XImage* ximg, Region r, PLINT nx, PLINT ny, XColor curcolor);
 //--------------------------------------------------------------------------
 // FillPolygonCmd()
 //
@@ -843,7 +844,7 @@ plD_esc_xw( PLStream *pls, PLINT op, void *ptr )
 static void
 FillPolygonCmd( PLStream *pls )
 {
-   XwDev     *dev = (XwDev *) pls->dev;
+    XwDev     *dev = (XwDev *) pls->dev;
     XwDisplay *xwd = (XwDisplay *) dev->xwd;
     XPoint    _pts[PL_MAXPOLY];
     XPoint    *pts;
@@ -872,12 +873,50 @@ FillPolygonCmd( PLStream *pls )
 	XGetGCValues(xwd->display, dev->gc, GCFillRule, &currentgcValues);
 	XSetFillRule(xwd->display, dev->gc, EvenOddRule);
 
+// this takes too long anyway, so FillPathCmd avoids to use FillPolygonCmd if pls->patt
+/*
+  if (pls->patt) {
+	  //create a region from the polygon
+	  Region reg=XPolygonRegion(pts, pls->dev_npts, EvenOddRule);
+
+	  XImage* ximg;
+    if (dev->write_to_pixmap==1) {
+      ximg = XGetImage(xwd->display, dev->pixmap, 0,  0, dev->width, dev->height, AllPlanes, ZPixmap);
+    } else {
+      ximg = XGetImage( xwd->display, dev->window, 0, 0, dev->width, dev->height, AllPlanes, ZPixmap);
+    }
+    
+    if (ximg == NULL) return;
+    if (ximg->bits_per_pixel != 32) return;
+
+	  XColor    curcolor;
+	// color inside mask
+	if (xwd->color)
+		curcolor = dev->curcolor;
+	else
+		curcolor = xwd->fgcolor;
+
+    HatchWithRegion(pls, ximg, reg, dev->width, dev->height, curcolor);
+	
+  if (dev->write_to_pixmap == 1)
+    XPutImage(xwd->display, dev->pixmap, dev->gc, ximg, 0, 0,
+    0, 0, dev->width, dev->height);
+
+  if (dev->write_to_window==1) 
+    XPutImage(xwd->display, dev->window, dev->gc, ximg, 0, 0,
+    0, 0, dev->width, dev->height);
+
+    XDestroyImage( ximg );
+	XDestroyRegion(reg);
+	return;
+  }
+*/
     if ( dev->write_to_window )
-        XFillPolygon( xwd->display, dev->window, dev->gc,
+       XFillPolygon( xwd->display, dev->window, dev->gc,
             pts, pls->dev_npts, Complex, CoordModeOrigin );
 
     if ( dev->write_to_pixmap )
-        XFillPolygon( xwd->display, dev->pixmap, dev->gc,
+       XFillPolygon( xwd->display, dev->pixmap, dev->gc,
             pts, pls->dev_npts, Complex, CoordModeOrigin );
 
 	XSetFillRule(xwd->display, dev->gc, currentgcValues.fill_rule);
@@ -934,7 +973,102 @@ GetImageErrorHandler(Display *display, XErrorEvent *error) {
 		}
 	}
 }
+ void draw_line_ximage_use_region(XImage *img, Region r, int x0, int y0, int x1, int y1, unsigned long color) {
+//	 printf("%x ",color);
+    int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy, e2;
+	int nx = img->width ;
+	int ny = img->height ;
+	uint32_t *data = (uint32_t*) img->data;
+	if (img->depth == 32) {
+		while (1) {
+			if (x0 >= 0 && x0 < nx && y0 >= 0 && y0 < ny) {
+				if (XPointInRegion(r,x0,y0)) data[y0 * (img->bytes_per_line / 4) + x0]=color; //faster than above on our 32 bits depth
+			}
+			if (x0 == x1 && y0 == y1) break;
+			e2 = 2 * err;
+			if (e2 >= dy) { err += dy; x0 += sx; }
+			if (e2 <= dx) { err += dx; y0 += sy; }
+		}
+	} else {
+		while (1) {
+			if (x0 >= 0 && x0 < nx && y0 >= 0 && y0 < ny) {
+				if (XPointInRegion(r,x0,y0)) XPutPixel(img, x0, y0, color);
+			}
+			if (x0 == x1 && y0 == y1) break;
+			e2 = 2 * err;
+			if (e2 >= dy) { err += dy; x0 += sx; }
+			if (e2 <= dx) { err += dx; y0 += sy; }
+		}
+	}
+}
+static void HatchWithRegion(PLStream *pls, XImage* ximg, Region r, PLINT nx, PLINT ny, XColor curcolor){
+    XwDev *dev = (XwDev *) pls->dev;
+	XwDisplay *xwd = (XwDisplay *) dev->xwd;
+	PLFLT FACTOR=(1e-4/2.54*pls->xdpi);
+    int w = MAX(1,pls->width);
+	int N=pls->lineStyleNumberOfElements;
+    double angle = fmod(-pls->inclin[0]/10, 180.0); //- for y axis inversion
+    if (angle < 0) angle += 180.0;
+	double spacing = MAX(2, pls->delta[0] * FACTOR);
+	double ori = angle * M_PI / 180.;
+	double cang = cos(ori);
+	double sang = sin(ori);
+	// Draw 'count' parallel lines to cover the full extent of the drawing rectangle projected on the
+	// perpendicular to the hatching direction
 
+	double diag=sqrt(nx*nx+ny*ny);
+	
+	double startperpx = -diag*sang+nx/2;
+	double startperpy = diag*cang+ny/2;
+	double endperpx= diag*sang+nx/2;
+	double endperpy=-diag*cang+ny/2;
+
+	double perp=sqrt((endperpx-startperpx)*(endperpx-startperpx)+(endperpy-startperpy)*(endperpy-startperpy));
+	int count=perp/spacing+1;
+
+	double spacingx=spacing*sang;
+	double spacingy=-spacing*cang;
+
+	if (N == 0) {
+		for (int i=0; i<count; ++i) {
+		  for (int iw=0; iw<w; iw++) draw_line_ximage_use_region(ximg, r, startperpx-diag*cang+iw , startperpy-diag*sang+iw, startperpx+diag*cang+iw , startperpy+diag*sang+iw, curcolor.pixel);
+
+		  startperpx+=spacingx;
+		  startperpy+=spacingy;
+	  } 
+	} else {
+		// count total number of calls on 2*diag size
+	    double total = 0;
+  	    for (int i = 0; i < N; i++) {
+			total += pls->mark[i] * FACTOR;
+			total += pls->space[i] * FACTOR;
+	    }
+	    int nrep= 2*diag/total; //number of repated segments
+		nrep *=N; //number of calls to dot-dashing loop below
+		for (int j=0; j<count; ++j) {
+		    double xstart = startperpx-diag*cang;
+		    double ystart = startperpy-diag*sang;
+			double xend = 0;
+			double yend = 0;
+			for (int k=0; k<nrep; ++k) {
+				int i = k % N;
+				double xinc = (double) pls->mark[i] * FACTOR * cang;
+				double yinc = (double) pls->mark[i] * FACTOR * sang;
+				double xstep = (double) (pls->mark[i] + pls->space[i]) * FACTOR * cang;
+				double ystep = (double) (pls->mark[i] + pls->space[i]) * FACTOR * sang;
+				xend = xstart + xinc;
+				yend = ystart + yinc;
+				for (int iw=0; iw<w; iw++) draw_line_ximage_use_region(ximg, r, xstart+iw , ystart+iw, xend+iw, yend+iw, curcolor.pixel);
+				xstart += xstep;
+				ystart += ystep;
+			} 
+		  startperpx+=spacingx;
+		  startperpy+=spacingy;
+	  } 
+	}
+}
 static void HatchRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* mask, XImage *ximg, XColor curcolor){
     XwDev *dev = (XwDev *) pls->dev;
 	XwDisplay *xwd = (XwDisplay *) dev->xwd;
@@ -1071,7 +1205,7 @@ static void PatternFillRegion(PLStream *pls, PLINT nx, PLINT ny, unsigned char* 
 
 static void
 DoFillPath(PLStream *pls) {
-	PLINT nx, ny, xoff, yoff;
+  PLINT nx, ny, xoff, yoff;
   XwDev *dev = (XwDev *) pls->dev;
   XwDisplay *xwd = (XwDisplay *) dev->xwd;
   XImage *ximg = NULL;
@@ -1153,7 +1287,32 @@ FillPathCmd(PLStream *pls) {
       }
     }
   }
-  DoFillPath(pls);
+  if (pls->dev_npath>1 || pls->patt || pls->patternFill ) { DoFillPath(pls);} //pass complex path to slow filling code with mask
+  else {//pass each individual subppath to fast X11 filling.
+		PLINT maxl = 0;
+		for (PLINT i = 0; i < pls->dev_npath; ++i) maxl = MAX(maxl, pls->dev_pathnxy[i]); //length exaggerated but OK.
+		//allocate short arrays x and y
+		short* x = (short*) malloc(maxl * sizeof (short));
+		short* y = (short*) malloc(maxl * sizeof (short));
+		pls->dev_x = x;
+		pls->dev_y = y;
+		for (PLINT i = 0; i < pls->dev_npath; ++i) {
+	  //need to decode pathx and pathy subtle encoding value code value code etc...
+			int k=0; 
+			x[k] = pls->dev_pathx[i][0];
+			y[k] = pls->dev_pathy[i][0];
+			for (PLINT j = 2; j < pls->dev_pathnxy[i]; ++j) {
+				x[k] = pls->dev_pathx[i][j];
+				y[k] = pls->dev_pathy[i][j];
+				k++;
+				j++; //skip code
+			}
+			pls->dev_npts = k;
+			FillPolygonCmd(pls);
+		}
+		free(y);
+		free(x);
+	}
 }
 //--------------------------------------------------------------------------
 // OpenXwin()

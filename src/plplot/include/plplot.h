@@ -961,7 +961,7 @@ c_plfill( PLINT n, PLFLT_VECTOR x, PLFLT_VECTOR y );
 
 // fill multiple polygons at once using EOFILL capabilities
 PLDLLIMPEXP void
-c_plfill_multi( PLINT npath, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem );
+c_plfill_multi( PLINT npath, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem, int isComplex );
 
 // Flushes the output stream.  Use sparingly, if at all.
 

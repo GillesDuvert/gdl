@@ -531,7 +531,7 @@ typedef struct
     PDFstrm *pdfs;
 
     PLINT   dev_npts;
-    short   *dev_x, *dev_y;
+    short  *dev_x, *dev_y;
     plVertex  dev_vertex1, dev_vertex2, dev_vertex3;
 	PLINT   dev_vertex_falsecolor;
 	

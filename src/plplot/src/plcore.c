@@ -576,7 +576,6 @@ grpolyline( short *x, short *y, PLINT npts )
 
 static void
 grfill(short *x, short *y, PLINT npts) {
-	printf("obsoleted.\n");
 	char * save_locale;
 	plsc->dev_npts = npts;
 	plsc->dev_x = x;

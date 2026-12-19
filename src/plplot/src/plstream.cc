@@ -225,14 +225,6 @@ void plstream::fill( PLINT n, const PLFLT *x, const PLFLT *y )
     plfill( n, x, y );
 }
 
-// fills multiple polygons using e.g., EOFILL device capabilities.
-
-void plstream::fill_paths( PLINT npath, PLFLT_VECTOR *x, PLFLT_VECTOR *y, PLINT_VECTOR nelem )
-{
-    set_stream();
-
-    plfill_paths( npath, x, y, nelem );
-}
 
 // Flushes the output stream.  Use sparingly, if at all.
 
