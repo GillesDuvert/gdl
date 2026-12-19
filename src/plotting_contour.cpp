@@ -49,33 +49,23 @@ namespace lib {
   bool yLog;
   bool zLog;
 
-  void myrecordingfunction(PLFLT x, PLFLT y, PLFLT *xt, PLFLT *yt, PLPointer data) {
-    *xt = x;
-    *yt = y;
-    fprintf(stderr, "x=%f,y=%f\n", x, y);
-  }
-  //kept out of object vaguely because plplot is in C, but should not be the case.
-
-  PLINT doIt(PLFLT x, PLFLT y) {
-    if (xLog && x <= 0) return 0;
-    if (yLog && y <= 0) return 0;
-    return 1;
-  }
-
   //very bad use of static pointers but I do not want to rewrite the base objects.
   static PLFLT * contourable;
   static SizeT M,N;
   static DLong multx,multy;
   static DDoubleGDL* currentXVal;
   static DDoubleGDL* currentYVal;
+  static DDouble contourable_minval;
 
   // for filled contours, close contours here on map limits, using a different sampling.
   // Transpose GDL array in the process, as CContour explores a C colmajor array
   double fieldFunctionForFill(double x, double y) {
-  if (x < 0) return -1E12; if (x > M-1) return -1E12;
-  if (y < 0) return -1E12; if (y > N-1) return -1E12;
+  if (x < 0) return contourable_minval; if (x > M-1) return contourable_minval;
+  if (y < 0) return contourable_minval; if (y > N-1) return contourable_minval;
   int i=x; 
   int j=y; 
+  if (i >= M - 1) i = M - 2; // make last point valid
+  if (j >= N - 1) j = N - 2; // make last point valid
   double A=contourable[N*i+j];
   double B=contourable[N*(i+1)+j];
   double C=contourable[N*i+j+1];
@@ -108,11 +98,12 @@ namespace lib {
     return ret;
   }
   
-  void drawContour(int i, const double **x, const double **y, const int *nelem){
+  void drawContour(int i, const double **x, const double **y, const int *nelem, bool complexPath /*ignored*/){
     for (int j=0; j<i; ++j)  plline( nelem[j],  x[j] , y[j] );
 }
-  void CellFillContour(int i, const double **x, const double **y, const int *nelem){
-    plfill_paths( i,  x , y, nelem );
+  void CellFillContour(int i, const double **x, const double **y, const int *nelem, bool complexPath){
+    int isComplex=0; if (complexPath) isComplex=1;
+    plfill_paths( i,  x , y, nelem, isComplex);
   }
 
   void drawPlot(int i, int j, int h, int k, int l) {
@@ -405,6 +396,7 @@ namespace lib {
       // z range
       minVal = maxVal = 0;
       GetMinMaxVal(zVal, &minVal, &maxVal);
+      if (minVal < 0) contourable_minval=10*minVal; else contourable_minval=-10*minVal;
       zStart = minVal;
       zEnd = maxVal;
       bool setz = gdlGetDesiredAxisRange(e, ZAXIS, zStart, zEnd);
@@ -456,15 +448,6 @@ namespace lib {
         // set the PLOT charsize before setting viewport (margin depend on charsize)
         gdlSetPlotCharsize(e, actStream);
         zValue = gdlSetViewPortAndWorldCoordinates(e, actStream, xStart, xEnd, xLog, yStart, yEnd, yLog, zStart, zEnd, zLog, zValue, iso);
-
-// axis will be drawn after contour
-//        if (doT3d) gdlStartT3DMatrixDriverTransform(actStream, zValue); //call for driver to perform special transform for all further drawing
-//
-//        //current pen color...
-//        gdlSetGraphicsForegroundColorFromKw(e, actStream);
-//        gdlBox(e, actStream, xStart, xEnd, xLog, yStart, yEnd, yLog);
-//
-//        if (doT3d) gdlStop3DDriverTransform(actStream);
       }
 
 // no need to switch to normalized coordinates here. avoids unnecessary conversions.
@@ -830,7 +813,7 @@ namespace lib {
               if (!noerase) {
                 actStream->psty(0);
                 gdlSetGraphicsForegroundColorFromBackgroundKw(e,actStream); //patterns written on background, not transparents!
-                contouring.PlotContour(i, CellFillContour);
+                contouring.PlotContour( fill, i, CellFillContour);
               }
               //the pattern, now
               actStream->psty(1);
@@ -838,7 +821,7 @@ namespace lib {
               if (doContourColors) actStream->Color((*contour_colors)[i % contour_colors->N_Elements()], decomposed); 
               else gdlSetGraphicsForegroundColorFromKw ( e, actStream );
               //we do not use fillContour even if CELL_FILL was not asked for. 
-              contouring.PlotContour(i, CellFillContour);
+              contouring.PlotContour( fill, i, CellFillContour);
               actStream->psty(0);
             }
           }//end FILL with equispaced lines
@@ -847,13 +830,13 @@ namespace lib {
               gdlStartT3DMatrixDriverTransform(actStream, (clevel[i] - cmin) / (cmax - cmin));
               value = static_cast<PLFLT> (i) / nlevel;
               actStream->col1(value);
-              contouring.PlotContour(i, CellFillContour);
+              contouring.PlotContour( fill, i, CellFillContour);
             }
           } else { 
               for (SizeT i = 0; i < nlevel; ++i) {
                 value = static_cast<PLFLT> (i) / nlevel;
                 actStream->col1(value);
-              contouring.PlotContour(i, CellFillContour);
+              contouring.PlotContour( fill, i, CellFillContour);
               }
             }
         } else { //no fill = contours . use normal pen procedures.
@@ -875,15 +858,15 @@ namespace lib {
             if (dolabels && i < labels->N_Elements()) {
               if (label_thick < referencePenThickness) { 
 //                actStream->setcontlabelparam(LABELOFFSET, (PLFLT) label_size, LABELSPACING, 0);
-                contouring.PlotContour(i, drawContour);    
+                contouring.PlotContour( fill, i, drawContour);    
                 actStream->Thick(label_thick);
               }
 //              actStream->setcontlabelparam(LABELOFFSET, (PLFLT) label_size, LABELSPACING * sqrt(label_size), (PLINT) (*labels)[i]);
-              contouring.PlotContour(i, drawContour);    
+              contouring.PlotContour( fill, i, drawContour);    
               if (!dothick) gdlSetPenThickness(e, actStream);
             } else {
 //              actStream->setcontlabelparam(0,0,0,0);
-              contouring.PlotContour(i, drawContour);    
+              contouring.PlotContour( fill, i, drawContour);    
             }
           }
         }
