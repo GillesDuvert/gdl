@@ -349,158 +349,161 @@ void CListContour::CompactStrips()
 			
 		} // OF WHILE(AGAIN) (LAST COMPACT PROCESS MADE NO CHANGES)
 		
-	
-		if (m_vStripLists[i].empty())
-			continue;
-		///////////////////////////////////////////////////////////////////////
-		// compact more
-		int Nstrip,j,index,count;
 
-		Nstrip = m_vStripLists[i].size(); 
-		std::vector<bool> closed(Nstrip);
-		double x,y;
-
-		// First let's find the open and closed lists in m_vStripLists
-		for(pos2 = m_vStripLists[i].begin(), j=0, count=0; pos2 != m_vStripLists[i].end(); pos2++, j++) 
-		{
-			pStrip = (*pos2);
-
-			// is it open ?
-			if (pStrip->front() != pStrip->back()) 
-			{
-				index = pStrip->front();
-				x = GetXi(index); y = GetYi(index);
-				index = pStrip->back();
-				x -= GetXi(index); y -= GetYi(index);
-				
-				// is it "almost closed" ?
-				if ( x*x+y*y < weldDist)
-					closed[j] = true; 
-				else 
-				{ 
-					closed[j] = false; 
-					// updating not closed counter...
-					count ++; 
-				}
-			} 
-			else 
-				closed[j] = true;
-		}
-		
-		// is there any open strip ?
-		if (count > 1) 
-		{ 
-			// Merge the open strips into NewList
-			pos = m_vStripLists[i].begin();
-			for(j=0;j<Nstrip;j++) 
-			{
-				if (closed[j] == false ) 
-				{
-					pStrip = (*pos);
-					newList.insert(newList.begin(),pStrip);	
-					pos = m_vStripLists[i].erase(pos);
-				}
-				else 
-					pos ++;
-			}
-			
-			// are they open strips to process ?
-			while(newList.size()>1) 
-			{
-				pStripBase = newList.front();
-				
-				// merge the rest to pStripBase
-				again = true;
-				while (again) 
-				{
-					again = false;
-					pos = newList.begin(); 
-					for(pos++; pos!=newList.end();) 
-					{
-						pStrip = (*pos);
-						changed = ForceMerge(pStripBase,pStrip);
-						if (changed) 
-						{ 
-							again = true;
-							delete pStrip;
-							pos = newList.erase(pos);
-						} 
-						else 
-							pos ++;
-					}		      
-				} // while(again)
-				
-				index = pStripBase->front();
-				x = GetXi(index); y = GetYi(index);
-				index = pStripBase->back();
-				x -= GetXi(index); y -= GetYi(index);
-				
-				// if pStripBase is closed or not
-				if (x*x+y*y < weldDist) 
-				{
-					m_vStripLists[i].insert(m_vStripLists[i].begin(),pStripBase);
-					newList.pop_front();
-				} 
-				else 
-				{			
-					if (OnBoundary(pStripBase)) 
-					{
-						// TRACE(_T("# open strip ends on boundary, continue.\n"));
-						m_vStripLists[i].insert(m_vStripLists[i].begin(),pStripBase);
-						newList.pop_front();
-					} 
-					else 
-					{
-						// TRACE(_T("unpaird open strip at 1!"));
-//						exit(0);
-					}
-				}
-			} // while(newList.size()>1);
-
-
-			if (newList.size() ==1) 
-			{
-				pStripBase = newList.front();
-				if (OnBoundary(pStripBase)) 
-				{
-					// TRACE(_T("# open strip ends on boundary, continue.\n"));
-					m_vStripLists[i].insert(m_vStripLists[i].begin(),pStripBase);
-					newList.pop_front();
-				} 
-				else 
-				{
-					// TRACE(_T("unpaird open strip at 2!"));
-					DumpPlane(i);
-//					exit(0);
-				}
-			}
-			
-			newList.clear();
-			
-		} 
-		else if (count == 1) 
-		{
-			pos = m_vStripLists[i].begin();
-			for(j=0;j<Nstrip;j++) 
-			{
-				if (closed[j] == false ) 
-				{
-					pStripBase = (*pos);
-					break;
-				}
-				pos ++;
-			}
-			if (OnBoundary(pStripBase)) 
-			{
-				// TRACE(_T("# open strip ends on boundary, continue.\n"));
-			} 
-			else 
-			{
-				// TRACE(_T("unpaird open strip at 3!"));
-				DumpPlane(i);
-//				exit(0);
-			}
-		}
+//        GD: the following is in error somewhere and besides is not needed.
+        // "n=32 & a=BESELJ(SHIFT(DIST(n), n/2, n/2)/2, 0) & contour,a,nlev=20,/fill" would loop forever.
+        
+//		if (m_vStripLists[i].empty())
+//			continue;
+//		///////////////////////////////////////////////////////////////////////
+//		// compact more
+//		int Nstrip,j,index,count;
+//
+//		Nstrip = m_vStripLists[i].size(); 
+//		std::vector<bool> closed(Nstrip);
+//		double x,y;
+//
+//		// First let's find the open and closed lists in m_vStripLists
+//		for(pos2 = m_vStripLists[i].begin(), j=0, count=0; pos2 != m_vStripLists[i].end(); pos2++, j++) 
+//		{
+//			pStrip = (*pos2);
+//
+//			// is it open ?
+//			if (pStrip->front() != pStrip->back()) 
+//			{
+//				index = pStrip->front();
+//				x = GetXi(index); y = GetYi(index);
+//				index = pStrip->back();
+//				x -= GetXi(index); y -= GetYi(index);
+//				
+//				// is it "almost closed" ?
+//				if ( x*x+y*y < weldDist)
+//					closed[j] = true; 
+//				else 
+//				{ 
+//					closed[j] = false; 
+//					// updating not closed counter...
+//					count ++; 
+//				}
+//			} 
+//			else 
+//				closed[j] = true;
+//		}
+//		
+//		// is there any open strip ?
+//		if (count > 1) 
+//		{ 
+//			// Merge the open strips into NewList
+//			pos = m_vStripLists[i].begin();
+//			for(j=0;j<Nstrip;j++) 
+//			{
+//				if (closed[j] == false ) 
+//				{
+//					pStrip = (*pos);
+//					newList.insert(newList.begin(),pStrip);	
+//					pos = m_vStripLists[i].erase(pos);
+//				}
+//				else 
+//					pos ++;
+//			}
+//			
+//			// are they open strips to process ?
+//			while(newList.size()>1) 
+//			{
+//				pStripBase = newList.front();
+//				
+//				// merge the rest to pStripBase
+//				again = true;
+//				while (again) 
+//				{
+//					again = false;
+//					pos = newList.begin(); 
+//					for(pos++; pos!=newList.end();) 
+//					{
+//						pStrip = (*pos);
+//						changed = ForceMerge(pStripBase,pStrip);
+//						if (changed) 
+//						{ 
+//							again = true;
+//							delete pStrip;
+//							pos = newList.erase(pos);
+//						} 
+//						else 
+//							pos ++;
+//					}		      
+//				} // while(again)
+//				
+//				index = pStripBase->front();
+//				x = GetXi(index); y = GetYi(index);
+//				index = pStripBase->back();
+//				x -= GetXi(index); y -= GetYi(index);
+//				
+//				// if pStripBase is closed or not
+//				if (x*x+y*y < weldDist) 
+//				{
+//					m_vStripLists[i].insert(m_vStripLists[i].begin(),pStripBase);
+//					newList.pop_front();
+//				} 
+//				else 
+//				{			
+//					if (OnBoundary(pStripBase)) 
+//					{
+//						// TRACE(_T("# open strip ends on boundary, continue.\n"));
+//						m_vStripLists[i].insert(m_vStripLists[i].begin(),pStripBase);
+//						newList.pop_front();
+//					} 
+//					else 
+//					{
+//						// TRACE(_T("unpaird open strip at 1!"));
+////						exit(0);
+//					}
+//				}
+//			} // while(newList.size()>1);
+//
+//
+//			if (newList.size() ==1) 
+//			{
+//				pStripBase = newList.front();
+//				if (OnBoundary(pStripBase)) 
+//				{
+//					// TRACE(_T("# open strip ends on boundary, continue.\n"));
+//					m_vStripLists[i].insert(m_vStripLists[i].begin(),pStripBase);
+//					newList.pop_front();
+//				} 
+//				else 
+//				{
+//					// TRACE(_T("unpaird open strip at 2!"));
+//					DumpPlane(i);
+////					exit(0);
+//				}
+//			}
+//			
+//			newList.clear();
+//			
+//		} 
+//		else if (count == 1) 
+//		{
+//			pos = m_vStripLists[i].begin();
+//			for(j=0;j<Nstrip;j++) 
+//			{
+//				if (closed[j] == false ) 
+//				{
+//					pStripBase = (*pos);
+//					break;
+//				}
+//				pos ++;
+//			}
+//			if (OnBoundary(pStripBase)) 
+//			{
+//				// TRACE(_T("# open strip ends on boundary, continue.\n"));
+//			} 
+//			else 
+//			{
+//				// TRACE(_T("unpaird open strip at 3!"));
+//				DumpPlane(i);
+////				exit(0);
+//			}
+//		}
 
 		//////////////////////////////////////////////////////////////////////////////////////////////////
 	}
@@ -552,48 +555,101 @@ void CListContour::DumpPlane(unsigned int iPlane) const
 	}
 }
 
-double CListContour::Area(CLineStrip* Line) 
-{
-	// if Line is not closed, return 0;
-	
-	double Ar = 0, x, y, x0,y0,x1, y1;
-	int index;
-	
-	CLineStrip::iterator pos;
-	pos = Line->begin();
-	index = (*pos);
-	x0 = x =  GetXi(index);
-	y0 = y =  GetYi(index);
-	
-	pos ++;
-	
-	for(;pos!=Line->end();pos++) 
-	{
-		index = (*pos);  
-		x1 = GetXi(index);
-		y1 = GetYi(index);
-		// Ar += (x1-x)*(y1+y);
-		Ar += (y1-y)*(x1+x)-(x1-x)*(y1+y);
-		x = x1;
-		y = y1;  
-		
-	}
-	
-	
-	//Ar += (x0-x)*(y0+y);
-	Ar += (y0-y)*(x0+x)-(x0-x)*(y0+y);
-	// if not closed curve, return 0;
-	if ((x0-x)*(x0-x) + (y0-y)*(y0-y)>20*(m_dDx*m_dDx+m_dDy*m_dDy)) 
-	{
-		Ar = 0;
-		// TRACE(_T("# open curve!\n"));
-	}
-	//else   Ar /= -2;
-	else Ar/=4;
-	// result is \int ydex/2 alone the implicit direction.
-	return Ar;
-}
+//#include <vector>
+//#include <algorithm>
+//#include <cmath>
 
+
+
+struct BBox {
+    double min_x, min_y, max_x, max_y;
+
+    bool contains(const BBox& other) const {
+        return min_x <= other.min_x && max_x >= other.max_x &&
+               min_y <= other.min_y && max_y >= other.max_y;
+    }
+};
+
+struct ContourInfo {
+    int original_index;
+    BBox bbox;
+    double area;
+//    const std::vector<Point>* points;
+};
+
+//// Fast Ray-Casting Point-in-Polygon test
+//bool isPointInPolygon(Point p, const std::vector<Point>& poly) {
+//    bool inside = false;
+//    size_t n = poly.size();
+//    for (size_t i = 0, j = n - 1; i < n; j = i++) {
+//        if (((poly[i].y > p.y) != (poly[j].y > p.y)) &&
+//            (p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)) {
+//            inside = !inside;
+//        }
+//    }
+//    return inside;
+//}
+
+//// Returns indices of all contours that are enclosed by at least one other contour
+//std::vector<size_t> CListContour::findEnclosedContours(CLineStrip* contours) {
+//    size_t n = contours.size();
+//    std::vector<ContourInfo> items;
+//    items.reserve(n);
+//    double x,y,x0,y0;
+//    // 1. Precompute BBoxes and Areas
+//    for (size_t i = 0; i < n; ++i) {
+//        const auto& poly = contours[i];
+//        if (poly.size() < 3) continue;
+//        x0 =  GetXi(poly[0]);
+//        y0 =  GetYi(poly[0]);
+//        BBox box{x0, y0, x0, y0};
+//        double area = 0.0;
+//
+//        for (size_t j = 0, k = poly.size() - 1; j < poly.size(); k = j++) {
+//            box.min_x = std::min(box.min_x, x0);
+//            box.min_y = std::min(box.min_y, y0);
+//            box.max_x = std::max(box.max_x, x0);
+//            box.max_y = std::max(box.max_y, y0);
+//            x =  GetXi(poly[k]);
+//            y =  GetYi(poly[k]);
+//            area += (x + x0) * (y - y0);
+//            y0=y;
+//            x0=x;
+//        }
+//        std::cerr<<"contour "<<i<<", area; "<<std::abs(area * 0.5)<<std::endl;
+//        items.push_back({i, box, std::abs(area * 0.5), &poly});
+//    }
+//
+//    // 2. Sort descending by area
+//    std::sort(items.begin(), items.end(), [](const ContourInfo& a, const ContourInfo& b) {
+//        return a.area > b.area;
+//    });
+//
+//    std::vector<size_t> enclosed_indices;
+//
+//    // 3. Test each contour against strictly larger contours
+//    for (size_t i = 1; i < items.size(); ++i) {
+//        const auto& inner = items[i];
+//        Point test_pt = (*inner.points)[0];
+//
+//        // Iterate backwards (from closest larger area up to largest)
+//        // Checking closest larger areas first hits the immediate parent fastest
+//        for (size_t j = i; j-- > 0; ) {
+//            const auto& outer = items[j];
+//            
+//            // Fast AABB rejection
+//            if (!outer.bbox.contains(inner.bbox)) continue;
+//
+////            // Exact PiP check
+////            if (isPointInPolygon(test_pt, *outer.points)) {
+//                enclosed_indices.push_back(inner.original_index);
+//                break; // Found an enclosing contour; stop searching
+////            }
+//        }
+//    }
+//
+//    return enclosed_indices;
+//}
 double CListContour:: EdgeWeight(CLineStrip* pLine, double R) 
 {
 	CLineStrip::iterator pos;
@@ -681,16 +737,16 @@ bool::CListContour::OutputContour(char *fname)
           x1 = x;
           y0 = y1;
           y1 = y;
-          pente = atan2((y - y0), (x - x0));
+          pente = atan2((y1 - y0), (x1 - x0));
         }
         pos2++;
       }
-      if (pStrip->size() <= 1) delete pStrip;
     }
   }
 //      std::cerr<<"rejected: "<<rej<<" of "<<num<<" ( "<<(float)(rej)*100/(float)(num)<<"%)"<<std::endl; 
   return true;
 }
+    // should close contour CCW. Not used since 1) contours should be closed CW and 2 contour sampling in fill mode insures the contours are closed.
 //
 //struct Point {
 //    double x;
@@ -930,7 +986,8 @@ bool::CListContour::OutputContour(char *fname)
 //
 //  return true;
 //}
-bool::CListContour::PlotContour(const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*)) {
+bool::CListContour::PlotContour(bool doFill, const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*, bool complexPath)) {
+  int nminPoin=(doFill)?3:2;
   unsigned int index;
   CLineStrip* pStrip;
   CLineStrip::iterator pos2,ref2;
@@ -940,11 +997,15 @@ bool::CListContour::PlotContour(const unsigned int iPlane, void (plotfunc)(int, 
   for (pos = m_vStripLists[iPlane].begin(); pos != m_vStripLists[iPlane].end(); pos++) {
     pStrip = (*pos);
     int npoi=pStrip->size();
-    if (npoi<2) continue;
+    if (npoi<nminPoin) continue;
     npoly++;
   }
   if (npoly == 0) return true; //silently
   
+  // will trace contour complexity
+  std::vector<ContourInfo> items;
+  items.reserve(npoly);
+
   double** x=(double**)malloc(npoly*sizeof(double*));
   double** y=(double**)malloc(npoly*sizeof(double*));
   int *npoi=(int*)malloc(npoly*sizeof(int*));
@@ -952,19 +1013,74 @@ bool::CListContour::PlotContour(const unsigned int iPlane, void (plotfunc)(int, 
   for (pos = m_vStripLists[iPlane].begin(); pos != m_vStripLists[iPlane].end(); pos++) {
     pStrip = (*pos);
     npoi[ipol]=pStrip->size();
-    if (npoi[ipol]<2) continue;
+    if (npoi[ipol]<nminPoin) continue;
     x[ipol]=(double*)malloc(npoi[ipol]*sizeof(double*));
     y[ipol]=(double*)malloc(npoi[ipol]*sizeof(double*));
-    int k=0;
-    for (pos2 = pStrip->begin(); pos2 != pStrip->end(); pos2++, k++) {
-     index = (*pos2);
-      x[ipol][k] = GetXi(index);
-      y[ipol][k] = GetYi(index);
+    index = (*pStrip->begin());
+    double xx,yy,xx0,yy0;
+    xx0 =  GetXi(index);
+    yy0 =  GetYi(index);
+    x[ipol][0] = xx0;
+    y[ipol][0] = yy0;
+    GetWorldXYi(x[ipol][0],y[ipol][0]);
+    BBox box{xx0, yy0, xx0, yy0};
+    double area = 0.0;
+    int k=1;
+    for (pos2 = ++pStrip->begin(); pos2 != pStrip->end(); pos2++, k++) {
+      index = (*pos2);
+      xx=GetXi(index);
+      yy=GetYi(index);
+      x[ipol][k] = xx;
+      y[ipol][k] = yy;
       GetWorldXYi(x[ipol][k],y[ipol][k]);
+      box.min_x = std::min(box.min_x, xx0);
+      box.min_y = std::min(box.min_y, yy0);
+      box.max_x = std::max(box.max_x, xx0);
+      box.max_y = std::max(box.max_y, yy0);
+      area += (xx + xx0) * (yy - yy0);
+      yy0=yy;
+      xx0=xx;
     }
+    box.min_x = std::min(box.min_x, xx0);
+    box.min_y = std::min(box.min_y, yy0);
+    box.max_x = std::max(box.max_x, xx0);
+    box.max_y = std::max(box.max_y, yy0);
+    area += (xx + xx0) * (yy - yy0);
+//    std::cerr<<"contour "<<ipol<<", value= "<<GetPlane(iPlane)<<", area; "<<std::abs(area * 0.5)<<std::endl;
+    if (std::abs(area) < 1e-6) {npoly--;continue;} // remove null-sized contour (would crash)
+    items.push_back({ipol, box, std::abs(area * 0.5)});
     ipol++;
   }
-  plotfunc(npoly,(const double**)x,(const double**)y,(const int*)npoi);
+  if (npoly==0) return true; //silently (will lose some memory)
+    // 2. Sort descending by area
+    std::sort(items.begin(), items.end(), [](const ContourInfo& a, const ContourInfo& b) {
+        return a.area > b.area;
+    });
+
+    std::vector<size_t> enclosed_indices;
+
+    // 3. Test each contour against strictly larger contours
+    for (size_t i = 1; i < items.size(); ++i) {
+        const auto& inner = items[i];
+        //Point test_pt = (*inner.points)[0];
+
+        // Iterate backwards (from closest larger area up to largest)
+        // Checking closest larger areas first hits the immediate parent fastest
+        for (size_t j = i; j-- > 0; ) {
+            const auto& outer = items[j];
+            
+            // Fast AABB rejection
+            if (!outer.bbox.contains(inner.bbox)) continue;
+
+//            // Exact PiP check
+//            if (isPointInPolygon(test_pt, *outer.points)) {
+                enclosed_indices.push_back(inner.original_index);
+                break; // Found an enclosing contour; stop searching
+//            }
+        }
+    }
+    // pass a hint of path complexity to plotfunc
+  plotfunc(npoly,(const double**)x,(const double**)y,(const int*)npoi, enclosed_indices.size()>0);
   for (int i=0; i< npoly; ++i) {
   free(y[i]);
   free(x[i]);

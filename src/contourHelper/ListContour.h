@@ -40,17 +40,16 @@ public:
 	// See CContour::ExportLine for further details
 	virtual void ExportLine(int iPlane,int x1, int y1, int x2, int y2);
 
-	// Basic algorithm to concatanate line strip. Not optimized at all !
+	// Basic algorithm to concatenate line strip. Not optimized at all !
 	void CompactStrips();
-	/// debuggin
+	/// debugging
 	void DumpPlane(unsigned int iPlane) const;
 
 	// Area given by this function can be positive or negative depending on the winding direction of the contour.
-	double Area(CLineStrip* Line);
 	double EdgeWeight(CLineStrip* pLine, double R);
 	bool   OutputContour(char *fname);
 	bool   SimplifyContours(double epsilon);
-    virtual bool PlotContour(const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*)) final;
+    virtual bool PlotContour(bool doFill, const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*, bool)) final;
 //    virtual bool PlotClosedContour(const unsigned int iPlane, void (plotfunc)(int, const double**, const double**, const int*)) final;
 
 protected:
